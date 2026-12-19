@@ -1,35 +1,41 @@
+import ntpath
+import shutil
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path, PureWindowsPath
+from threading import Lock
+from typing import BinaryIO
+
+from fastapi import HTTPException
+from langchain_community.document_loaders import CSVLoader
+from app.rag.reranker import Reranker
+from app.rag.injection import Vector_Store, ingestion
+
+
+vector_store = Vector_Store()
+
+
+
 # Ingestion Service: Connects file loading, semantic chunking, vector embedding, and ChromaDB storage.
 from fastapi import Request,HTTPException
-from app.dependencies.fies_load import process_all_pdfs
-from app.dependencies.text_splitter import split_documents
+from app.rag.services.fies_load import process_all_pdfs
+
 import shutil
 
-def file_upload_services(directory:str,request:Request,filename:str):
+def file_upload_services(directory:str,filename:str):
     # Runs the ingestion pipeline: parses documents -> splits chunks -> generates embeddings -> saves to vector DB
     try:
         documents = process_all_pdfs(directory)
-        embedding_manager = request.app.state.embedding_manager
-    
-        split_docs = split_documents(document=documents,embeddings=embedding_manager)
-    
-        texts = [doc.page_content for doc in split_docs]
-    
-        
-        vector_store = request.app.state.vector_store
-        bm25_index = request.app.state.bm25_index
 
+        if vector_store:
 
-    
-    
-        embeddings = embedding_manager.genrate_embeddings(texts)
-        
-        vector_store.add_document(split_docs,embeddings,filename)
-        bm25_index.load_from_collection(vector_store.collection)
+            vector_store.add_document(documents,filename)
 
         
         return {
-                    "msg":'Successfully added documents to vector store'
+                    "filename": filename,
+                    "status": "Successfully added documents to vector store"
                 }
     except Exception as e:
         shutil.rmtree(directory)
-        raise HTTPException(detail=f"Faild to upload Vector DB{e}",status_code=400)
+        raise HTTPException(detail=f"Failed to upload to Vector DB: {e}",status_code=400)

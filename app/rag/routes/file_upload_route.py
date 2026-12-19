@@ -1,21 +1,49 @@
-# File Management Router: API endpoints for uploading, listing, and removing knowledge documents.
+from functools import lru_cache
+from typing import Annotated
+import os
 import shutil
-import datetime
-from fastapi import APIRouter,File,UploadFile,HTTPException,Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile,File
+from pydantic import BaseModel
+from app.rag.injection import Vector_Store
+from app.rag.services.file_upload_serv import file_upload_services
+from app.rag.retireval import RAGRetriver
+from app.rag.reranker import Reranker
 from pathlib import Path
-from app.services.upload_file_services import file_upload_services
-import shutil
+
+import datetime
+router = APIRouter(tags=["files"])
+
+reranker = Reranker()
+vector_store = Vector_Store()
+retriever = RAGRetriver(vectorstore=vector_store, reranker=reranker)
+
+
+
+class UploadResult(BaseModel):
+    filename: str
+    status: str
+
+
+class FileList(BaseModel):
+    files: list[str]
+    total_files: int
+
+class SearchHit(BaseModel):
+    id: str | int
+    score: float
+    payload: dict | None
+    rerank_score: float | None = None
 
 
 router = APIRouter(
     prefix='/file',
     tags=['files']
 )
-VECTORSTORE_DIR = Path("vectorstore")
 
-UPLOAD_DIR = Path("uploads")
 
-@router.post("/upload")
+UPLOAD_DIR = Path("data")
+
+@router.post("/upload",response_model=UploadResult)
 def upload_file(request:Request,file:UploadFile=File(...)):
     # Saves uploaded PDF/CSV to the uploads folder and starts the processing pipeline
     filename = str(file.filename)
@@ -33,7 +61,7 @@ def upload_file(request:Request,file:UploadFile=File(...)):
         with file_path.open("wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
 
-        return file_upload_services(str(upload_dir),request,filename)
+        return file_upload_services(str(upload_dir),filename)
     except Exception as e:
         
         raise HTTPException(status_code=400, detail=str(e))
@@ -41,11 +69,11 @@ def upload_file(request:Request,file:UploadFile=File(...)):
         file.file.close()
     
     
-@router.get("/show")
+@router.get("/show",response_model=FileList)
 def show_files():
     # Returns a list of all currently stored knowledge files on disk
     files = []
-    directory = Path("uploads")
+    directory = Path("data")
 
     for file in directory.rglob("*"):
         if file.is_file():
@@ -58,10 +86,8 @@ def show_files():
     }
     
 @router.delete("/delete")
-def delete_file(filename: str,request:Request):
+def delete_file(filename: str):
     # Deletes the file from disk and deletes its chunk embeddings from ChromaDB
-    vector_store = request.app.state.vector_store
-    bm25_index = request.app.state.bm25_index
 
     for p in UPLOAD_DIR.rglob(filename):
         if p.is_file():
@@ -69,7 +95,7 @@ def delete_file(filename: str,request:Request):
             try:
                 vector_store.delete(filename)
                 shutil.rmtree(directory)
-                bm25_index.load_from_collection(vector_store.collection)
+                
             except Exception as e:
                 raise HTTPException(detail={e},status_code=404)
             return {
@@ -79,4 +105,10 @@ def delete_file(filename: str,request:Request):
                 "msg":"No file Found"
             }
     
+
+@router.get("/search", response_model=list[SearchHit])
+def search(query: str, initial_top_k: int = 30, final_top_k: int = 5, threshold: float | None = None):
+    # Performs a hybrid search on the vector store and optionally reranks results using a neural model
     
+    results = retriever.retrive(query, initial_top_k, final_top_k, threshold)
+    return results
