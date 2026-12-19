@@ -1,0 +1,28 @@
+# API and configuration
+fastapi
+uvicorn[standard]
+python-dotenv
+pydantic-settings
+python-multipart
+
+# RAG and document processing
+langchain
+langchain-community
+langchain-text-splitters
+pypdf
+
+# Vector database and hybrid search
+qdrant-client
+langchain-qdrant
+fastembed
+
+# Embedding and reranking
+langchain-huggingface
+sentence-transformers
+
+# LLM
+langchain-google-genai
+
+# Testing
+pytest
+httpx
