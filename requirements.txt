@@ -27,3 +27,8 @@ langchain-google-genai
 # Testing
 pytest
 httpx
+
+#mcp
+
+"mcp[cli]>=1,<2"
+"psycopg[binary]"
