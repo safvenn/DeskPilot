@@ -1,31 +1,22 @@
-import ntpath
 import shutil
-from contextlib import contextmanager
-from datetime import datetime
-from pathlib import Path, PureWindowsPath
-from threading import Lock
-from typing import BinaryIO
 
-from fastapi import HTTPException
-from langchain_community.document_loaders import CSVLoader
-from app.rag.reranker import Reranker
-from app.rag.injection import Vector_Store, ingestion
+from fastapi import HTTPException, Request
 
-
-vector_store = Vector_Store()
+from app.rag.dependencies.fies_load import process_all_pdfs
 
 
 
 # Ingestion Service: Connects file loading, semantic chunking, vector embedding, and ChromaDB storage.
-from fastapi import Request,HTTPException
-from app.rag.services.fies_load import process_all_pdfs
-
-import shutil
-
-def file_upload_services(directory:str,filename:str):
+def file_upload_services(directory:str,filename:str,request:Request):
     # Runs the ingestion pipeline: parses documents -> splits chunks -> generates embeddings -> saves to vector DB
+
+    vector_store = request.app.state.vector_store  # Access the vector store from the FastAPI app state
     try:
+
+
+
         documents = process_all_pdfs(directory)
+
 
         if vector_store:
 

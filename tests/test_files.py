@@ -129,7 +129,7 @@ def test_retrieval_limits_and_errors(api):
 
 def test_optional_reranking(api):
     from unittest.mock import Mock
-    from app.rag.reranker import Reranker
+    from app.rag.dependencies.reranker import Reranker
 
     client, db = api
     db.query_points.return_value.points = [

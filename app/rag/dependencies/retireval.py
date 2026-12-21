@@ -1,5 +1,5 @@
-from app.rag.injection import Vector_Store
-from app.rag.reranker import Reranker
+from app.rag.dependencies.injection import Vector_Store
+from app.rag.dependencies.reranker import Reranker
 
 
 class RAGRetriver:

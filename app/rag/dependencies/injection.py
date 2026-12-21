@@ -1,31 +1,15 @@
 # Document Loader: Reads and parses uploaded PDF and CSV files into LangChain document objects.
-from pathlib import Path
-
-from langchain_community.document_loaders import PyMuPDFLoader ,CSVLoader
-import uuid
-from typing import Any, List
-import numpy as np
-import os
-
-from fastapi import HTTPException
-from pathlib import Path
-
-
-
-
 import os
 import uuid
-import numpy as np
-
+from pathlib import Path
 from typing import Any, List
+
 from dotenv import load_dotenv
 from fastapi import HTTPException
+from langchain_community.document_loaders import PyMuPDFLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from qdrant_client import QdrantClient, models
 
-
-
-
-from langchain_text_splitters import RecursiveCharacterTextSplitter
 ## To load files
 
 # .docx → Docx2txtLoader

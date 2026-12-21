@@ -23,10 +23,11 @@ class Reranker:
         ranked_documents = []
 
         for doc, score in zip(documents, scores):
+            score += 1
 
             ranked_documents.append({
                 "id": doc.id,
-                "score": doc.score,
+                "score": score,
                 "payload": doc.payload,
                 "retrieval_score": doc.score,
                 "rerank_score": float(score)

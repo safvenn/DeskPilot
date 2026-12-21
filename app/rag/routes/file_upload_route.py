@@ -1,21 +1,15 @@
-from functools import lru_cache
-from typing import Annotated
-import os
+import datetime
 import shutil
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile,File
-from pydantic import BaseModel
-from app.rag.injection import Vector_Store
-from app.rag.services.file_upload_serv import file_upload_services
-from app.rag.retireval import RAGRetriver
-from app.rag.reranker import Reranker
 from pathlib import Path
 
-import datetime
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from pydantic import BaseModel
+
+from app.rag.services.file_upload_serv import file_upload_services
+
 router = APIRouter(tags=["files"])
 
-reranker = Reranker()
-vector_store = Vector_Store()
-retriever = RAGRetriver(vectorstore=vector_store, reranker=reranker)
+
 
 
 
@@ -61,7 +55,7 @@ def upload_file(request:Request,file:UploadFile=File(...)):
         with file_path.open("wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
 
-        return file_upload_services(str(upload_dir),filename)
+        return file_upload_services(str(upload_dir),filename,request)
     except Exception as e:
         
         raise HTTPException(status_code=400, detail=str(e))
@@ -86,8 +80,10 @@ def show_files():
     }
     
 @router.delete("/delete")
-def delete_file(filename: str):
+def delete_file(filename: str,request: Request):
     # Deletes the file from disk and deletes its chunk embeddings from ChromaDB
+
+    vector_store = request.app.state.vector_store  # Access the vector store from the FastAPI app state
 
     for p in UPLOAD_DIR.rglob(filename):
         if p.is_file():
@@ -107,8 +103,8 @@ def delete_file(filename: str):
     
 
 @router.get("/search", response_model=list[SearchHit])
-def search(query: str, initial_top_k: int = 30, final_top_k: int = 5, threshold: float | None = None):
+def search(query: str, initial_top_k: int = 30, final_top_k: int = 5, threshold: float | None = None, request: Request = Depends()):
     # Performs a hybrid search on the vector store and optionally reranks results using a neural model
-    
+    retriever = request.app.state.retriever
     results = retriever.retrive(query, initial_top_k, final_top_k, threshold)
     return results
