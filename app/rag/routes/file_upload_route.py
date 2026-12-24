@@ -2,7 +2,7 @@ import datetime
 import shutil
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel
 
 from app.rag.services.file_upload_serv import file_upload_services
@@ -103,7 +103,13 @@ def delete_file(filename: str,request: Request):
     
 
 @router.get("/search", response_model=list[SearchHit])
-def search(query: str, initial_top_k: int = 30, final_top_k: int = 5, threshold: float | None = None, request: Request = Depends()):
+def search(
+    request: Request,
+    query: str,
+    initial_top_k: int = 30,
+    final_top_k: int = 5,
+    threshold: float | None = None,
+):
     # Performs a hybrid search on the vector store and optionally reranks results using a neural model
     retriever = request.app.state.retriever
     results = retriever.retrive(query, initial_top_k, final_top_k, threshold)
