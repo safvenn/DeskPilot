@@ -15,7 +15,10 @@ def api(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("QDRANT_URL", "https://example.invalid")
     monkeypatch.setenv("QDRANT_API_KEY", "test")
-    with patch("app.rag.injection.QdrantClient") as factory:
+    with (
+        patch("app.rag.dependencies.injection.QdrantClient") as factory,
+        patch("app.main.Reranker", return_value=None),
+    ):
         db = factory.return_value
         with TestClient(app) as client:
             yield client, db
@@ -140,7 +143,7 @@ def test_optional_reranking(api):
         reranker = Reranker()
     reranker.model = Mock()
     reranker.model.predict.return_value = [0.1, 0.7]
-    with patch("app.rag.routes.file_upload_route.get_reranker", return_value=reranker):
+    with patch.object(app.state.retriever, "reranker", reranker):
         response = client.get("/RAG/retrieve_search?query=test&rerank=true&final_top_k=1")
     assert response.json() == [
         {"id": 1, "score": 0.9, "rerank_score": 0.7, "payload": {"page_content": "1"}}

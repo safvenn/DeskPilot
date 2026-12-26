@@ -4,10 +4,12 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi import Header
 from fastapi.testclient import TestClient
+from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import tool
 
 from app.agent.agent import build_graph
+from app.agent.citations import StructuredAnswer, build_response, source_catalog
 from app.auth.security import get_current_user
 from app.main import app
 
@@ -33,14 +35,25 @@ def test_shared_graph_keeps_tools_per_request():
             assert [m.type for m in messages] == ["system", "human", "ai", "tool"]
             assert messages[-2].tool_calls[0]["id"] == messages[-1].tool_call_id
             assert messages[1].content in ("profile", "policy")
+            if messages[1].content == "policy":
+                assert "Policy text" in messages[-1].text
+                return AIMessage(content="Policy text")
             return AIMessage(content=messages[-1].content)
+        if messages[-1].content == "hello":
+            return AIMessage(content="Hi!")
         if messages[-1].content == "policy":
             return AIMessage(content="", tool_calls=[
                 dict(name="search_knowledge_base", args={"query": "policy"}, id="2")
             ])
         return AIMessage(content="", tool_calls=[dict(name="profile", args={}, id="1")])
 
+    async def format_answer(messages):
+        draft = messages[-2].text
+        assert ("manual.pdf" in messages[-1].text) == (draft == "Policy text")
+        return StructuredAnswer(sections=[{"text": draft, "source_ids": ["S1"]}])
+
     llm = Mock(aclose=AsyncMock())
+    llm.with_structured_output.return_value.ainvoke = AsyncMock(side_effect=format_answer)
     llm.bind_tools.return_value.ainvoke = AsyncMock(side_effect=answer)
     retriever = Mock()
     retriever.retrive.return_value = [
@@ -70,13 +83,46 @@ def test_shared_graph_keeps_tools_per_request():
             return response.json()
 
         with ThreadPoolExecutor(max_workers=2) as pool:
-            assert list(pool.map(ask, ["alice", "bob"])) == ["alice", "bob"]
+            results = list(pool.map(ask, ["alice", "bob"]))
+            assert [r["answer"] for r in results] == ["alice [S1]", "bob [S1]"]
+            assert results[0]["citations"] == [
+                {"id": "S1", "type": "mcp", "source": "profile", "page": None}
+            ]
         result = ask("alice", "policy")
-        assert "manual.pdf" in result and "Policy text" in result
+        assert result == {"answer": "Policy text [S1]", "citations": [
+            {"id": "S1", "type": "document", "source": "manual.pdf", "page": 1}
+        ]}
+        assert ask("alice", "hello") == {"answer": "Hi!", "citations": []}
+        assert llm.with_structured_output.return_value.ainvoke.await_count == 3
         retriever.retrive.assert_called_once_with("policy", initial_top_k=30, final_top_k=5)
+        llm.with_structured_output.return_value.ainvoke.side_effect = OutputParserException("invalid")
+        assert ask("alice", "policy") == {"answer": "Policy text", "citations": []}
+        assert retriever.retrive.call_count == 2
         compile_graph.assert_called_once_with(llm, retriever)
     llm.aclose.assert_awaited_once()
     assert app.state.graph is None
+
+
+def test_mixed_citations_only_list_referenced_sources_once():
+    messages = [
+        ToolMessage(name="get_leave_balance", tool_call_id="1", content="8 days"),
+        ToolMessage(name="search_knowledge_base", tool_call_id="2", content=(
+            '[{"source":"private/policy.pdf","page":2,"page_content":"Carry over"},'
+            '{"source":"policy.pdf","page":2,"page_content":"Limit"},'
+            '{"source":"unused.csv","page_content":"Other"}]'
+        )),
+        ToolMessage(name="get_my_tickets", tool_call_id="3", status="error", content="Denied"),
+    ]
+    sources = source_catalog(messages)
+    result = build_response(StructuredAnswer(sections=[
+        {"text": "8 days", "source_ids": ["S1", "S1"]},
+        {"text": "Limit", "source_ids": ["S2", "S1", "S4"]},
+    ]), sources)
+    assert result.answer == "8 days [S1]\n\nLimit [S2][S1]"
+    assert result.model_dump()["citations"] == [
+        {"id": "S1", "type": "mcp", "source": "get_leave_balance", "page": None},
+        {"id": "S2", "type": "document", "source": "policy.pdf", "page": 3},
+    ]
 
 
 def test_missing_llm_returns_503():
