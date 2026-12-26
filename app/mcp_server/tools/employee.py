@@ -59,7 +59,7 @@ def employee_tools(mcp):
                 LEFT JOIN public.departments AS d ON d.id = e.department_id
                 LEFT JOIN public.roles AS r ON r.id = e.role_id
                 """
-            ).fetchone()
+            ).fetchall()
 
         if result is None:
             return {"error": "Employee not found"}

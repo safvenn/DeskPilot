@@ -10,4 +10,6 @@ COPY frontend/ frontend/
 
 RUN uv sync --locked --all-packages
 
+COPY frontend2/public/ frontend2/public/
+
 ENV PATH="/app/.venv/bin:$PATH"

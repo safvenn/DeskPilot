@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>DeskPilot · HR &amp; IT Assistant</title>
+  <link rel="icon" href="logo.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="icons.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="chat.js"></script>
+  <script defer src="admin.js"></script>
+</head>
+<body>
+  <button id="scrim" aria-label="Close navigation" tabindex="-1" hidden></button>
+  <aside id="sidebar" aria-label="Workspace">
+    <div class="brand">
+      <a href="#chat"><img src="logo.svg" alt="" width="31">DeskPilot</a>
+      <button id="collapse" class="icon" title="Close sidebar" aria-label="Close sidebar"><i data-icon="panel"></i></button>
+    </div>
+    <nav>
+      <button class="primary" id="new"><i data-icon="pen" data-size="18"></i>New chat</button>
+      <button id="search"><i data-icon="search"></i>Search chats<kbd>Ctrl K</kbd></button>
+      <button id="library"><i data-icon="library"></i>Prompt library</button>
+      <div id="adminNav" hidden>
+        <h2>HR admin</h2>
+        <a href="#rag"><i data-icon="database"></i>Knowledge base<span class="badge">RAG</span></a>
+        <a href="#register"><i data-icon="adduser"></i>Register user</a>
+      </div>
+    </nav>
+    <section class="history">
+      <h2>Recent chats</h2>
+      <div id="recent"></div>
+    </section>
+    <div class="sidebarFoot">
+      <button id="settings"><i data-icon="settings"></i>Settings</button>
+      <button id="help"><i data-icon="help"></i>Help &amp; shortcuts</button>
+      <button id="account"></button>
+    </div>
+  </aside>
+  <main>
+    <header>
+      <button id="expand" class="icon" aria-label="Open sidebar" title="Open sidebar"><i data-icon="panel"></i></button>
+      <button id="pageName">HR &amp; IT Assistant<i data-icon="down" data-size="16"></i></button>
+      <button id="session" class="primary small">Sign in<i data-icon="arrow" data-size="16"></i></button>
+    </header>
+    <section id="chat" class="start" aria-label="DeskPilot chat">
+      <div id="thread" hidden>
+        <div id="messages" role="log" aria-label="Conversation"></div>
+        <div id="review"></div>
+      </div>
+      <div id="welcome">
+        <img src="orb.svg" alt="" width="90" height="90">
+        <h1>How can I help you today?</h1>
+      </div>
+      <div class="dock">
+        <form id="composer">
+          <textarea id="prompt" rows="1" aria-label="Message DeskPilot" placeholder="Ask DeskPilot anything about HR or IT…"></textarea>
+          <div class="tools">
+            <button type="button" id="attach" class="icon" aria-label="More options" title="More options"><i data-icon="plus" data-size="22"></i></button>
+            <input type="file" hidden id="audioFile" accept="audio/*,.webm,.m4a,.mp3,.wav,.ogg">
+            <span id="recordStatus" role="status"></span>
+            <button type="button" class="icon" id="mic" aria-label="Record voice message" title="Record voice message"><i data-icon="mic" data-size="22"></i></button>
+            <button id="send" class="primary icon" aria-label="Send message" title="Send message"><i data-icon="send" data-size="21"></i></button>
+          </div>
+        </form>
+        <div id="suggestions"></div>
+      </div>
+      <footer>DeskPilot can make mistakes. Verify important information.</footer>
+    </section>
+    <section id="rag" class="page" aria-label="Knowledge base" hidden>
+      <div class="container">
+        <div class="pageHeading">
+          <div><h1>Knowledge base</h1><p>Manage the documents DeskPilot searches for HR and IT answers.</p></div>
+          <button class="primary" id="upload"><i data-icon="plus"></i>Add document</button>
+        </div>
+        <div class="tabs">
+          <button id="tabDocs" aria-pressed="true"><i data-icon="file" data-size="17"></i>Documents <span id="total"></span></button>
+          <button id="tabTest" aria-pressed="false"><i data-icon="search" data-size="17"></i>Test retrieval</button>
+        </div>
+        <div id="documents">
+          <button id="drop" class="drop">
+            <span class="round"><i data-icon="upload" data-size="24"></i></span>
+            <span><strong>Drop a policy here or <u>browse files</u></strong><small>PDF or CSV · One document at a time</small></span>
+          </button>
+          <div class="row filters">
+            <label class="searchField"><i data-icon="search" data-size="18"></i><input type="search" id="filter" placeholder="Find a document" aria-label="Find a document"></label>
+            <select id="type" aria-label="File type"><option value="">All types</option><option>PDF</option><option>CSV</option></select>
+            <button class="icon bordered" id="refresh" aria-label="Refresh documents" title="Refresh documents"><i data-icon="refresh"></i></button>
+          </div>
+          <div id="files" class="panel" aria-live="polite"></div>
+        </div>
+        <div id="retrieval" hidden>
+          <form id="queryForm" class="panel">
+            <h2>Search indexed passages</h2>
+            <p>See which passages a question retrieves before DeskPilot writes an answer.</p>
+            <div class="row">
+              <input type="search" id="query" required aria-label="Question" placeholder="Who is eligible for remote work?">
+              <button class="primary"><i data-icon="search" data-size="17"></i>Search</button>
+            </div>
+            <details><summary>Retrieval settings</summary>
+              <div class="grid">
+                <label>Initial candidates<input type="number" required min="1" id="candidates" value="30"></label>
+                <label>Final results<input type="number" required min="1" id="limit" value="5"></label>
+              </div>
+            </details>
+            <div role="alert"></div>
+          </form>
+          <div id="hits" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+    <section id="register" class="page" aria-label="Register user" hidden>
+      <div class="container">
+        <div class="pageHeading"><div><h1>Register user</h1><p>Create a DeskPilot account with the employee role.</p></div></div>
+        <form id="employee" class="panel">
+          <fieldset>
+            <legend>Employee details</legend>
+            <div class="grid">
+              <label>Full name<input name="full_name" required placeholder="Alex Morgan" autocomplete="off"></label>
+              <label>Employee code<input name="employee_code" required maxlength="20" placeholder="E102"></label>
+              <label>Designation<input name="designation" required placeholder="Software engineer"></label>
+              <label>Joining date<input type="date" required name="joining_date"></label>
+              <label>Department ID<input name="department_id" required placeholder="Department UUID"></label>
+              <label>Manager ID <span>(optional)</span><input name="manager_id" placeholder="Manager’s employee UUID"></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Login credentials</legend>
+            <div class="grid">
+              <label>Work email<input name="email" type="email" required autocomplete="off" placeholder="alex@company.com"></label>
+              <label>Password<span class="password"><input type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"><button type="button" class="icon" aria-label="Show password"><i data-icon="eye"></i></button></span></label>
+            </div>
+          </fieldset>
+          <div role="alert"></div>
+          <div class="actions"><button type="reset" class="secondary">Reset</button><button class="primary"><i data-icon="adduser" data-size="18"></i>Register user</button></div>
+        </form>
+      </div>
+    </section>
+  </main>
+  <dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

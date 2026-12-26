@@ -1,7 +1,11 @@
+import os
 from contextlib import asynccontextmanager, nullcontext
+from pathlib import Path
 from weakref import WeakValueDictionary
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.agent.core.graph import build_graph
 from app.agent.core.llm import create_llm
@@ -15,7 +19,23 @@ from app.rag.dependencies.reranker import Reranker
 from app.rag.dependencies.retireval import RAGRetriver
 from app.rag.routes.file_upload_route import router
 from app.voice.routes.voice_routes import router as voice_router
+from fastapi.responses import RedirectResponse
 
+
+
+class FrontendFiles(StaticFiles):
+    """Keep browser protections scoped to the UI so Swagger can load its own assets."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Cache-Control"] = "no-cache"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            "media-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        )
+        return response
 
 
 @asynccontextmanager
@@ -45,6 +65,18 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+origins = os.getenv("DESKPILOT_CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[origin.strip() for origin in origins.split(",") if origin.strip()],
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+app.mount(
+    "/frontend",
+    FrontendFiles(directory=Path(__file__).resolve().parents[1] / "frontend2" / "public", html=True),
+    name="frontend",
+)
 app.include_router(router)
 app.include_router(agent_router)
 app.include_router(approval_router)
@@ -53,6 +85,6 @@ app.include_router(voice_router)
 
 
 
-@app.get("/")
+@app.get("/", include_in_schema=False)
 def home():
-    return {"msg": "running"}
+    return RedirectResponse(url="/frontend/")
