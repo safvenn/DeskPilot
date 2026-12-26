@@ -3,7 +3,7 @@ from app.mcp_server.auth import authorized, self_service
 
 def employee_tools(mcp):
     @mcp.tool()
-    def get_employee_details(employee_id: str | None = None, email: str | None = None) -> dict:
+    def get_employee_details(employee_id: str | None = None) -> dict:
         """Omit employee_id for my profile. Supply an employee code for role and
         department details. Only HR admins can look up other employees.
         The optional email must match the selected employee."""
@@ -22,14 +22,29 @@ def employee_tools(mcp):
                 FROM public.employees AS e
                 LEFT JOIN public.departments AS d ON d.id = e.department_id
                 LEFT JOIN public.roles AS r ON r.id = e.role_id
-                WHERE e.employee_code = %s AND (%s::text IS NULL OR e.email = %s)
+                WHERE e.employee_code = %s
                 """,
-                (employee_id, email or None, email or None),
+                (employee_id),
             ).fetchone()
 
         if result is None:
             return {"error": "Employee not found"}
 
         return result
-    
+    @mcp.tool()
+    def get_employee_by_email(email: str) -> dict:
+        """Search employees by email. HR admins only."""
+
+        with authorized(mcp, roles=("hr_admin",)) as (conn, _):
+
+            result = conn.execute(
+                """
+                SELECT employee_code, designation, is_active
+                FROM public.employees
+                WHERE LOWER(email) = LOWER(%s)
+                """,
+                (email,)
+            ).fetchone()
+
+        return result or {"error": "Employee not found"}
 
