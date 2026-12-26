@@ -1,14 +1,18 @@
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
+from weakref import WeakValueDictionary
 
 from fastapi import FastAPI
 
-from app.agent.agent import build_graph, create_llm
+from app.agent.core.graph import build_graph
+from app.agent.core.llm import create_llm
+from app.agent.memory.postgres import postgres_memory
 from app.agent.routes.agent_routes import router as agent_router
+from app.auth.routes.auth_routes import router as auth_router
+from app.mcp_server.config import DATABASE_URL
 from app.rag.dependencies.injection import Vector_Store
 from app.rag.dependencies.reranker import Reranker
 from app.rag.dependencies.retireval import RAGRetriver
 from app.rag.routes.file_upload_route import router
-from app.auth.routes.auth_routes import router as auth_router
 
 
 @asynccontextmanager
@@ -20,12 +24,11 @@ async def lifespan(app: FastAPI):
     app.state.llm = create_llm()
 
     try:
-        app.state.graph = (
-            build_graph(app.state.llm, app.state.retriever)
-            if app.state.llm is not None
-            else None
-        )
-        yield
+        memory = postgres_memory(DATABASE_URL) if app.state.llm is not None else nullcontext()
+        async with memory as saver:
+            app.state.chat_locks = WeakValueDictionary()
+            app.state.graph = build_graph(app.state.llm, saver) if saver is not None else None
+            yield
     finally:
         app.state.graph = None
         if app.state.llm is not None:

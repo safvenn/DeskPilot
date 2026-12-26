@@ -27,6 +27,7 @@ def get_current_user(
     if not response.user:
         raise HTTPException(401, "Invalid token")
 
+    
     return {
         "user":response.user,
         "token":token}

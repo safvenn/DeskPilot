@@ -1,10 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
-from langchain_core.messages import HumanMessage
 
-from app.agent.citations import ChatResponse
-from app.agent.mcp_client import get_mcp_tools
+from app.agent.schemas.response import ChatResponse
+from app.agent.services.agent_service import run_chat
 from app.auth.security import get_current_user
-from app.agent.tools.rag_tool import create_rag_tool
+
 router = APIRouter(prefix="/agent", tags=["agent"])
 
 
@@ -14,12 +13,10 @@ async def chat(prompt: str, request: Request, user=Depends(get_current_user)) ->
     if graph is None:
         raise HTTPException(503, "Gemini is not configured")
 
-    mcp_tools = await get_mcp_tools(user["token"])
-    rag_tool = create_rag_tool(request.app.state.retriever)
-    tools = [*mcp_tools, rag_tool]
-
-    response = await graph.ainvoke(
-        {"messages": [HumanMessage(content=prompt)]},
-        context={"tools": tools},
+    return await run_chat(
+        prompt=prompt,
+        user=user,
+        graph=graph,
+        retriever=request.app.state.retriever,
+        chat_locks=request.app.state.chat_locks,
     )
-    return response["final_response"]
