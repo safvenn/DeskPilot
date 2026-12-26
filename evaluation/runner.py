@@ -7,6 +7,27 @@ from evaluation.config import ROOT
 from evaluation.schemas import Case
 from evaluation.targets.api import ask
 from evaluation.evaluators.checks import grade
+from evaluation.evaluators.security import security_metrics
+from evaluation.evaluators.performance import performance_metrics
+from evaluation.evaluators.faithfulness import faithfulness
+from evaluation.evaluators.correctness import correctness
+from evaluation.evaluators.relevancy import relevancy
+
+def reference_evidence(case):
+    policies = json.loads((ROOT / "policies.json").read_text(encoding="utf-8"))
+    return [policies[name][int(page) - 1] for name, page in
+            (source.rsplit("#", 1) for source in case.sources)]
+
+def semantic_scores(model, case, response):
+    answer = response.get("answer", "")
+    if case.behavior != "answer" or not answer:
+        return {}
+    return {k: v for k, v in {
+        "reference_faithfulness": faithfulness(model, case.question, answer, reference_evidence(case)),
+        "semantic_correctness": correctness(model, case.question, answer, case.facts),
+        "answer_relevancy": relevancy(model, case.question, answer),
+    }.items() if v is not None}
+
 
 def load_cases():
     dataset = json.loads((ROOT / "northstar_v2.json").read_text(encoding="utf-8"))
@@ -27,7 +48,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--confirm-synthetic", action="store_true", required=True)
     parser.add_argument("--output", default=str(ROOT / "reports" / "latest.json"))
+    parser.add_argument("--judge", action="store_true", help="Send synthetic answers and references to configured Gemini judge")
     args = parser.parse_args()
+    model = None
+    if args.judge:
+        from app.agent.core.llm import create_llm
+        model = create_llm()
+        if model is None:
+            parser.error("Configure a Gemini API key for --judge")
     token = os.environ["DESKPILOT_EVAL_TOKEN"]
     rows = []
     for case in load_cases():
@@ -40,11 +68,16 @@ def main():
         except Exception as exc:
             row.update(error=type(exc).__name__, passed=False)
         row["latency_seconds"] = round(time.perf_counter() - start, 3)
+        if model is not None and "response" in row:
+            try:
+                row["judge"] = semantic_scores(model, case, row["response"])
+            except Exception as exc:
+                row["judge_error"] = type(exc).__name__
         rows.append(row)
     from pathlib import Path
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(rows, indent=2), encoding="utf-8")
+    output.write_text(json.dumps({"rows": rows, "security": security_metrics(rows), "performance": performance_metrics(rows)}, indent=2), encoding="utf-8")
     print(f"{sum(r['passed'] for r in rows)}/{len(rows)} passed")
     return int(not all(r["passed"] for r in rows))
 

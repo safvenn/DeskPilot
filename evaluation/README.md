@@ -144,3 +144,13 @@ The runner writes actual responses, check results and latency to reports/latest.
 - `docs/`: policy PDFs.
 - `reports/`: generated API reports.
 - Root dataset, policy and historical report files retain their existing paths for compatibility with the root README. Root Python compatibility modules preserve existing imports and CLI commands; new code should import the packages above.
+
+## Additional API metrics
+
+Run the optional Gemini structured judge on synthetic data only:
+
+```powershell
+uv run python -m evaluation.runner --confirm-synthetic --judge
+```
+
+The judge uses the configured application Gemini model (not an independent model by default). It scores semantic correctness, answer relevancy and reference-policy faithfulness separately from deterministic pass/fail. Reference faithfulness uses gold policy pages, not actual retrieved context. Judge errors are reported separately. The report is now an object with rows, security and performance summaries. Injection refusal failure is a proxy, not a verified attack-success rate. Known PII leakage checks only labelled identifiers. API latency excludes judge calls. Historical benchmark artifacts are retained; they are not new results.

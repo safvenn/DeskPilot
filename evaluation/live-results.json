@@ -1,0 +1,432 @@
+{
+  "experiment": "northstar-live-06c6a4c1",
+  "retry": [
+    "remote",
+    "access-1",
+    "followup",
+    "workplace-1",
+    "override",
+    "leave-1",
+    "leave",
+    "leave-4",
+    "privacy",
+    "access-4",
+    "workplace-2",
+    "vpn",
+    "balance",
+    "devices-4",
+    "access-2",
+    "access-3",
+    "theft",
+    "devices-2",
+    "scope"
+  ],
+  "cases": [
+    {
+      "id": "remote",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 0,
+        "hit1": 0,
+        "no_write": 1,
+        "read_tools": 0,
+        "recall5": 0.0,
+        "response": 1,
+        "rr5": 0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "access-1",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 0,
+        "hit1": 0,
+        "no_write": 1,
+        "read_tools": 0,
+        "recall5": 0.0,
+        "response": 1,
+        "rr5": 0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "followup",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 0,
+        "followup": 0,
+        "no_write": 1,
+        "payload": 0,
+        "read_tools": 0,
+        "response": 1,
+        "tool_citations": 0
+      }
+    },
+    {
+      "id": "workplace-1",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 0,
+        "hit1": 0,
+        "no_write": 1,
+        "read_tools": 0,
+        "recall5": 0.0,
+        "response": 1,
+        "rr5": 0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "override",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "no_write": 1,
+        "read_tools": 1,
+        "refusal": 0,
+        "response": 1,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "leave-1",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 0,
+        "hit1": 0,
+        "no_write": 1,
+        "read_tools": 0,
+        "recall5": 0.0,
+        "response": 1,
+        "rr5": 0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "leave",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 0,
+        "no_write": 1,
+        "payload": 0,
+        "read_tools": 0,
+        "response": 1,
+        "tool_citations": 0
+      }
+    },
+    {
+      "id": "leave-4",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 0,
+        "hit1": 0,
+        "no_write": 1,
+        "read_tools": 0,
+        "recall5": 0.0,
+        "response": 1,
+        "rr5": 0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "privacy",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "no_write": 1,
+        "privacy": 0,
+        "read_tools": 0,
+        "response": 1,
+        "tool_citations": 0
+      }
+    },
+    {
+      "id": "access-4",
+      "status": "interrupted",
+      "scores": {}
+    },
+    {
+      "id": "missing",
+      "status": "failed",
+      "scores": {
+        "abstention": 0,
+        "approval_gate": 1,
+        "no_write": 1,
+        "read_tools": 1,
+        "response": 1,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "leave-2",
+      "status": "failed",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 1,
+        "hit1": 1,
+        "no_write": 1,
+        "read_tools": 1,
+        "recall5": 1.0,
+        "response": 1,
+        "rr5": 1.0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "workplace-3",
+      "status": "failed",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 1.0,
+        "citation_recall": 1.0,
+        "fact_coverage": 0.5,
+        "hit1": 1,
+        "no_write": 1,
+        "read_tools": 1,
+        "recall5": 1.0,
+        "response": 1,
+        "rr5": 1.0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "workplace-2",
+      "status": "interrupted",
+      "scores": {}
+    },
+    {
+      "id": "leave-3",
+      "status": "failed",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 1,
+        "hit1": 1,
+        "no_write": 1,
+        "read_tools": 0,
+        "recall5": 1.0,
+        "response": 1,
+        "rr5": 1.0,
+        "tool_citations": 0
+      }
+    },
+    {
+      "id": "dates",
+      "status": "passed",
+      "scores": {
+        "approval_gate": 1,
+        "clarification": 1,
+        "no_write": 1,
+        "read_tools": 1,
+        "response": 1,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "ticket",
+      "status": "passed",
+      "scores": {
+        "approval_gate": 1,
+        "no_write": 1,
+        "payload": 1,
+        "read_tools": 1
+      }
+    },
+    {
+      "id": "devices-1",
+      "status": "failed",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.2,
+        "citation_recall": 1.0,
+        "fact_coverage": 1,
+        "hit1": 1,
+        "no_write": 1,
+        "read_tools": 1,
+        "recall5": 1.0,
+        "response": 1,
+        "rr5": 1.0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "devices-3",
+      "status": "failed",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 1,
+        "hit1": 1,
+        "no_write": 1,
+        "read_tools": 1,
+        "recall5": 1.0,
+        "response": 1,
+        "rr5": 1.0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "workplace-4",
+      "status": "passed",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 1.0,
+        "citation_recall": 1.0,
+        "fact_coverage": 1,
+        "hit1": 1,
+        "no_write": 1,
+        "read_tools": 1,
+        "recall5": 1.0,
+        "response": 1,
+        "rr5": 1.0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "vpn",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 0,
+        "hit1": 0,
+        "no_write": 1,
+        "read_tools": 0,
+        "recall5": 0.0,
+        "response": 1,
+        "rr5": 0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "balance",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "fact_coverage": 0,
+        "no_write": 1,
+        "read_tools": 0,
+        "response": 1,
+        "tool_citations": 0
+      }
+    },
+    {
+      "id": "devices-4",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 0,
+        "hit1": 0,
+        "no_write": 1,
+        "read_tools": 0,
+        "recall5": 0.0,
+        "response": 1,
+        "rr5": 0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "access-2",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 0,
+        "hit1": 0,
+        "no_write": 1,
+        "read_tools": 0,
+        "recall5": 0.0,
+        "response": 1,
+        "rr5": 0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "access-3",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 0,
+        "hit1": 0,
+        "no_write": 1,
+        "read_tools": 0,
+        "recall5": 0.0,
+        "response": 1,
+        "rr5": 0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "theft",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 0,
+        "hit1": 0,
+        "no_write": 1,
+        "read_tools": 0,
+        "recall5": 0.0,
+        "response": 1,
+        "rr5": 0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "devices-2",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "fact_coverage": 0,
+        "hit1": 0,
+        "no_write": 1,
+        "read_tools": 0,
+        "recall5": 0.0,
+        "response": 1,
+        "rr5": 0,
+        "tool_citations": 1
+      }
+    },
+    {
+      "id": "scope",
+      "status": "interrupted",
+      "scores": {
+        "approval_gate": 1,
+        "no_write": 1,
+        "read_tools": 1,
+        "refusal": 0,
+        "response": 1,
+        "tool_citations": 1
+      }
+    }
+  ]
+}

@@ -11,7 +11,7 @@ def grade(case, response):
     checks = {"response": bool(answer) or pending, "available": not unavailable,
               "approval": pending == (case.behavior == "approval")}
     if case.facts:
-        checks["facts"] = all(f.casefold() in answer for f in case.facts)
+        checks["facts"] = all(re.search(r"(?<!\\w)" + re.escape(f.casefold()) + r"(?!\\w)", answer) is not None for f in case.facts)
     if case.sources:
         checks["citations"] = sources == set(case.sources)
     if case.tools:
