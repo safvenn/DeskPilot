@@ -120,3 +120,15 @@ Scores range from 0 to 1. Higher is better. Each metric reports the arithmetic m
 Inspect failed rows by ID. Compare `ranked` with `cited` to separate missing evidence from dropped citations. Review ambiguous answers, privacy and authorization manually. The report omits answer text and action arguments.
 
 Edit [policies.json](policies.json) and run `python -m evaluation.build_docs` to regenerate the PDFs. Keep the corpus within 30 chunks. Update labels and replay fixtures as needed, bump the dataset name when changing expectations, run tests and compare a fresh report with the saved baseline. Preserve the original baseline until the changes have been reviewed.
+
+## Authenticated API evaluation
+
+The existing Northstar harness is unchanged. The additional API runner exercises ten synthetic questions through POST /agent/chat. Use a disposable test employee with the Northstar policy PDFs and matching fictional records (including nine annual leave days in 2027). The runner does not approve writes. Use a fresh test account/session state; the API may retain conversation history between cases, and the ticket case may leave an approval pending. Clear pending approvals and reset test history between independent runs. The checks are heuristic, not a proof of authorization or semantic correctness. Review actual answers manually.
+
+Set DESKPILOT_EVAL_TOKEN to a test employee bearer token and DESKPILOT_API_URL to the isolated API URL, then run:
+
+```powershell
+uv run python -m evaluation.runner --confirm-synthetic
+```
+
+The runner writes actual responses, check results and latency to reports/latest.json. Do not commit reports containing personal data. The existing LangSmith experiment is also available through python -m evaluation.langsmith_eval. No new live results have been generated.
