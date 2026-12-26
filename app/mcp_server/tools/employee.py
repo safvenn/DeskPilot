@@ -6,11 +6,9 @@ def employee_tools(mcp):
     def get_employee_details(employee_id: str | None = None) -> dict:
         """Omit employee_id for my profile. Supply an employee code for role and
         department details. Only HR admins can look up other employees.
-        The optional email must match the selected employee."""
+        For HR email searches use get_employee_by_email."""
         if employee_id is None:
             with self_service(mcp) as (_, employee):
-                if email and employee["email"] != email:
-                    return {"error": "Employee not found"}
                 return employee
 
         with authorized(mcp, employee_code=employee_id) as (conn, _):
@@ -24,7 +22,7 @@ def employee_tools(mcp):
                 LEFT JOIN public.roles AS r ON r.id = e.role_id
                 WHERE e.employee_code = %s
                 """,
-                (employee_id),
+                (employee_id,),
             ).fetchone()
 
         if result is None:

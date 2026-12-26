@@ -12,7 +12,7 @@ from app.agent.memory.postgres import postgres_memory
 
 
 @pytest.mark.skipif(not os.getenv("DESKPILOT_TEST_POSTGRES"), reason="Requires isolated local PostgreSQL")
-def test_reopen_conversation():
+def test_reopen_conversation(allowed_query):
     async def run():
         url = os.environ["DESKPILOT_TEST_POSTGRES"]
         alice, bob = str(uuid4()), str(uuid4())
@@ -43,7 +43,7 @@ def test_reopen_conversation():
 
 
 @pytest.mark.skipif(not os.getenv("DESKPILOT_TEST_POSTGRES"), reason="Requires isolated local PostgreSQL")
-def test_incremental_summary_survives_reconnect():
+def test_incremental_summary_survives_reconnect(allowed_query):
     async def run():
         url = os.environ["DESKPILOT_TEST_POSTGRES"]
         alice, bob = str(uuid4()), str(uuid4())

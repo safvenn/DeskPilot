@@ -9,7 +9,7 @@ from app.agent.schemas.response import ChatResponse
 class State(MessagesState):
     final_response: ChatResponse
     summary: str
-    guardrail_allowed: bool
+    guardrail_allowed: bool | None  # None means classification was unavailable.
 
 
 class ChatContext(TypedDict):

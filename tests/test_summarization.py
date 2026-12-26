@@ -91,7 +91,7 @@ def test_invalid_summary_returns_no_replacement(content):
     assert asyncio.run(generate_summary(llm, conversation(1)[:-1])) is None
 
 
-def test_graph_reuses_one_summary_across_tool_rounds_and_preserves_recent_history():
+def test_graph_reuses_one_summary_across_tool_rounds_and_preserves_recent_history(allowed_query):
     @tool
     def balance() -> str:
         """Read the current balance."""
@@ -121,7 +121,7 @@ def test_graph_reuses_one_summary_across_tool_rounds_and_preserves_recent_histor
         assert sent[1].type == "ai" and "Earlier request" in sent[1].text
         assert [m.text for m in sent[2:9]] == [m.text for m in messages[2:]]
         assert all("old old" not in m.text for m in sent)
-    assert result["final_response"].citations[0].source == "balance"
+    assert result["final_response"].citations.tools == ["balance"]
     saved = graph.get_state(config).values
     assert saved["summary"] == "Earlier request"
     assert saved["messages"][:7] == messages[2:]
@@ -129,7 +129,7 @@ def test_graph_reuses_one_summary_across_tool_rounds_and_preserves_recent_histor
 
 
 @pytest.mark.parametrize("mode", ["short", "empty", "failure"])
-def test_graph_uses_original_history_when_no_summary_is_available(mode):
+def test_graph_uses_original_history_when_no_summary_is_available(mode, allowed_query):
     llm = Mock()
     llm.ainvoke = AsyncMock(return_value=AIMessage(content=""))
     if mode == "failure":

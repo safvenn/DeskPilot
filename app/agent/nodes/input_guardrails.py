@@ -1,20 +1,19 @@
-from app.agent.guardrails.injection import detect_injection
-from app.agent.guardrails.scope import validate_scope
+import logging
+
+from app.agent.core.state import State
+from app.agent.guardrails.input.combined import classify_input
+
+logger = logging.getLogger(__name__)
 
 
-async def input_guardrail(state: State):
+async def input_guardrail(state: State, *, llm):
 
     query = state["messages"][-1].text
 
     try:
-        injection = await detect_injection(llm, query)
-
-        if injection.is_injection:
-            return {"guardrail_allowed": False}
-
-        scope = await validate_scope(llm, query)
-
-        return {"guardrail_allowed": scope.is_allowed}
-
-    except Exception:
-        return {"guardrail_allowed": False}
+        decision = await classify_input(llm, query)
+        return {"guardrail_allowed": decision.is_allowed and not decision.is_injection}
+    except Exception as exc:
+        # Never log the prompt or provider error text, which can contain secrets.
+        logger.error("Input guardrail unavailable (%s)", type(exc).__name__)
+        return {"guardrail_allowed": None}

@@ -12,13 +12,13 @@ from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app.agent.core.graph import build_graph
-from app.agent.schemas.response import StructuredAnswer
-from app.agent.services.citations import build_response, source_catalog
+from app.agent.schemas.response import ChatResponse, StructuredAnswer
+from app.agent.services.citations import answer_text, build_response, source_catalog
 from app.auth.security import get_current_user
 from app.main import app
 
 
-def test_shared_graph_keeps_tools_per_request():
+def test_shared_graph_keeps_tools_per_request(allowed_query):
     ready = asyncio.Event()
     callers = []
 
@@ -40,12 +40,12 @@ def test_shared_graph_keeps_tools_per_request():
             assert messages[-2].tool_calls[0]["id"] == messages[-1].tool_call_id
             assert messages[-3].content in ("profile", "policy")
             if messages[-3].content == "policy":
-                assert messages[2].text == "alice [S1]"
+                assert messages[2].text == "alice"
                 assert "Policy text" in messages[-1].text
                 return AIMessage(content="Policy text")
             return AIMessage(content=messages[-1].content)
         if messages[-1].content == "hello":
-            assert [m.text for m in messages[1:]] == ["profile", "alice [S1]", "policy", "Policy text [S1]", "hello"]
+            assert [m.text for m in messages[1:]] == ["profile", "alice", "policy", "Policy text", "hello"]
             return AIMessage(content="Hi!")
         if messages[-1].content == "count":
             await asyncio.sleep(0.05)
@@ -96,19 +96,19 @@ def test_shared_graph_keeps_tools_per_request():
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(ask, ["alice", "bob"]))
-            assert [r["answer"] for r in results] == ["alice [S1]", "bob [S1]"]
-            assert results[0]["citations"] == [
-                {"id": "S1", "type": "mcp", "source": "profile", "page": None}
-            ]
+            assert [r["answer"] for r in results] == ["alice", "bob"]
+            assert results[0]["citations"] == {"tools": ["profile"], "sources": []}
         result = ask("alice", "policy")
-        assert result == {"answer": "Policy text [S1]", "citations": [
-            {"id": "S1", "type": "document", "source": "manual.pdf", "page": 1}
-        ]}
-        assert ask("alice-refreshed", "hello") == {"answer": "Hi!", "citations": []}
+        assert result == {"answer": "Policy text", "citations": {
+            "tools": [], "sources": [{"source": "manual.pdf", "page": 1}]
+        }}
+        assert ask("alice-refreshed", "hello") == {
+            "answer": "Hi!", "citations": {"tools": [], "sources": []}
+        }
         assert llm.with_structured_output.return_value.ainvoke.await_count == 3
         retriever.retrive.assert_called_once_with("policy", initial_top_k=30, final_top_k=5)
         llm.with_structured_output.return_value.ainvoke.side_effect = OutputParserException("invalid")
-        assert ask("alice", "policy") == {"answer": "Policy text", "citations": []}
+        assert ask("alice", "policy") == result
         assert retriever.retrive.call_count == 2
         with ThreadPoolExecutor(max_workers=2) as pool:
             turns = list(pool.map(lambda _: ask("alice", "count"), range(2)))
@@ -116,6 +116,50 @@ def test_shared_graph_keeps_tools_per_request():
         compile_graph.assert_called_once_with(llm, saver)
     llm.aclose.assert_awaited_once()
     assert app.state.graph is None
+
+
+def test_classifier_outage_is_distinct_from_refusal_and_recovers(caplog):
+    from app.agent.guardrails.input.combined import GuardrailResult
+
+    classify = AsyncMock(side_effect=[
+        RuntimeError("sensitive provider details"),
+        TimeoutError(),
+        OutputParserException("invalid response"),
+        GuardrailResult(is_injection=True, is_allowed=True, reason="bypass"),
+        GuardrailResult(is_injection=True, is_allowed=False, reason="override"),
+        GuardrailResult(is_injection=False, is_allowed=False, reason="unrelated"),
+        GuardrailResult(is_injection=False, is_allowed=True, reason="leave"),
+    ])
+    model = Mock()
+    model.with_structured_output.side_effect = lambda schema, **kwargs: Mock(
+        ainvoke=classify if schema is GuardrailResult else None
+    )
+    model.ainvoke = AsyncMock(return_value=AIMessage(content="8 days"))
+    graph = build_graph(model, InMemorySaver())
+
+    async def run():
+        for count, decision in enumerate((None, None, None, False, False, False, True), 1):
+            result = await graph.ainvoke(
+                {"messages": [("user", "My leave balance?")]},
+                config={"configurable": {"thread_id": "test"}},
+                context={"tools": []},
+            )
+            assert classify.await_count == count
+            assert result["guardrail_allowed"] is decision
+            answer = result["final_response"].answer
+            if decision is None:
+                assert "unavailable" in answer
+            elif not decision:
+                assert "authorized HR and IT" in answer
+            else:
+                assert answer == "8 days"
+            if not decision:
+                assert result["messages"] == []
+                model.ainvoke.assert_not_awaited()
+
+    asyncio.run(run())
+    assert "sensitive provider details" not in caplog.text
+    model.ainvoke.assert_awaited_once()
 
 
 def test_mixed_citations_only_list_referenced_sources_once():
@@ -130,14 +174,26 @@ def test_mixed_citations_only_list_referenced_sources_once():
     ]
     sources = source_catalog(messages)
     result = build_response(StructuredAnswer(sections=[
-        {"text": "8 days", "source_ids": ["S1", "S1"]},
-        {"text": "Limit", "source_ids": ["S2", "S1", "S4"]},
+        {"text": "8 days [S1]", "source_ids": ["S1", "S1"]},
+        {"text": "Limit (policy.pdf, p. 3) [S2][S1]", "source_ids": ["S2", "S1", "S4"]},
     ]), sources)
-    assert result.answer == "8 days [S1]\n\nLimit [S2][S1]"
-    assert result.model_dump()["citations"] == [
-        {"id": "S1", "type": "mcp", "source": "get_leave_balance", "page": None},
+    assert result.answer == "8 days\n\nLimit"
+    assert result.model_dump()["citations"] == {
+        "tools": ["get_leave_balance"], "sources": [{"source": "policy.pdf", "page": 3}]
+    }
+    assert answer_text("8 days [S1].\n\n**Sources**\n- policy.pdf", sources) == "8 days."
+    assert answer_text("Ticket IT-42 [S1, S2]", {}) == "Ticket IT-42"
+    assert answer_text("According to policy.pdf, p. 3, leave is paid.", sources) == "leave is paid."
+    assert answer_text("Tools: VPN and email", {}) == "Tools: VPN and email"
+
+
+def test_previous_checkpoint_citations_load_as_groups():
+    response = ChatResponse(answer="OK", citations=[
+        {"id": "S1", "type": "mcp", "source": "get_leave_balance"},
         {"id": "S2", "type": "document", "source": "policy.pdf", "page": 3},
-    ]
+    ])
+    assert response.citations.tools == ["get_leave_balance"]
+    assert response.citations.sources[0].page == 3
 
 
 def test_missing_llm_returns_503():

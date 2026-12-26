@@ -1,9 +1,10 @@
 import json
+import re
 from pathlib import PureWindowsPath
 
 from langchain_core.messages import ToolMessage
 
-from app.agent.schemas.response import ChatResponse, Citation, StructuredAnswer
+from app.agent.schemas.response import ChatResponse, Citation, Citations, StructuredAnswer
 
 
 def source_catalog(messages) -> dict[str, Citation]:
@@ -37,12 +38,29 @@ def source_catalog(messages) -> dict[str, Citation]:
     }
 
 
+def answer_text(text: str, sources: dict[str, Citation]) -> str:
+    """Keep model-generated citation markup out of user-visible prose."""
+    text = re.split(
+        r"(?im)^[ \t]*(?:#{1,6}[ \t]*|\*\*)?(?:sources?|references|citations|tools used)"
+        r"(?:\*\*)?[ \t]*(?::|$)", text, maxsplit=1,
+    )[0]
+    text = re.sub(r"(?i)[ \t]*\[\s*S\d+(?:\s*[,;]\s*S\d+)*\s*\]", "", text)
+    for entry in sources.values():
+        name = re.escape(entry.source)
+        text = re.sub(
+            rf"(?i)[ \t]*[\[(]\s*(?:source:\s*)?{name}(?:,\s*(?:p\.?|page)\s*\d+)?\s*[\])]",
+            "", text,
+        )
+        if (entry.type == "document" and "." in entry.source) or "_" in entry.source:
+            reference = rf"(?<!\w){name}(?!\w)(?:,\s*(?:p\.|page)\s*\d+)?"
+            text = re.sub(rf"(?i)\b(?:according to|as per|based on|using|from)\s+{reference},?\s*", "", text)
+            text = re.sub(rf"(?i){reference}", "", text)
+    return text.strip()
+
+
 def build_response(answer: StructuredAnswer, sources: dict[str, Citation]) -> ChatResponse:
-    used = {}
-    paragraphs = []
+    used = [entry for entry in sources.values() if entry.type == "mcp"]
     for section in answer.sections:
-        ids = [key for key in dict.fromkeys(section.source_ids) if key in sources]
-        used.update((key, sources[key]) for key in ids)
-        markers = "".join(f"[{key}]" for key in ids)
-        paragraphs.append(f"{section.text.strip()} {markers}".rstrip())
-    return ChatResponse(answer="\n\n".join(paragraphs), citations=list(used.values()))
+        used.extend(sources[key] for key in section.source_ids if key in sources)
+    text = "\n\n".join(section.text.strip() for section in answer.sections)
+    return ChatResponse(answer=answer_text(text, sources), citations=Citations.from_entries(used))
