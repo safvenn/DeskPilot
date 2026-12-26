@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel
 
-from app.auth.security import get_current_user
+from app.auth.security import require_hr_admin
 from app.rag.services.file_upload_serv import file_upload_services
 
 router = APIRouter(tags=["files"])
@@ -28,11 +28,6 @@ class SearchHit(BaseModel):
     score: float
     payload: dict | None
     rerank_score: float | None = None
-
-
-def require_hr_admin(user=Depends(get_current_user)):
-    if user.get("role") != "hr_admin":
-        raise HTTPException(status_code=403, detail="HR admin access required")
 
 
 router = APIRouter(

@@ -1,7 +1,8 @@
+import httpx
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg import Error as DatabaseError
-from supabase import AuthApiError
+from supabase_auth.errors import AuthApiError, AuthError
 
 from app.mcp_server.config import SUPABASE_URL, SUPABASE_KEY
 from app.mcp_server.database import get_connection
@@ -14,17 +15,21 @@ def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security)
 ):
     token = credentials.credentials
-    supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-
     try:
-        response = supabase.auth.get_user(token)
+        supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+        with supabase.auth:
+            response = supabase.auth.get_user(token)
     except AuthApiError as e:
+        if e.status == 429:
+            raise HTTPException(429, "Too many authentication requests") from None
         if e.status in (400, 401, 403):
-            raise HTTPException(401, "Invalid or expired token")
-        raise HTTPException(503, "Authentication unavailable")
+            raise HTTPException(401, "Invalid or expired token", headers={"WWW-Authenticate": "Bearer"}) from None
+        raise HTTPException(503, "Authentication unavailable") from None
+    except (AuthError, httpx.HTTPError):
+        raise HTTPException(503, "Authentication unavailable") from None
 
-    if not response.user:
-        raise HTTPException(401, "Invalid token")
+    if not response or not response.user:
+        raise HTTPException(401, "Invalid token", headers={"WWW-Authenticate": "Bearer"})
 
     # DeskPilot roles are assigned to employees, separate from Supabase's auth role.
     try:
@@ -45,3 +50,8 @@ def get_current_user(
         raise HTTPException(403, "Active employee account with a role required")
 
     return {"user": response.user, "token": token, "role": row[0]}
+
+
+def require_hr_admin(user=Depends(get_current_user)):
+    if user.get("role") != "hr_admin":
+        raise HTTPException(status_code=403, detail="HR admin access required")

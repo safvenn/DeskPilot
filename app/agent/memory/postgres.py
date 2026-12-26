@@ -10,6 +10,31 @@ from psycopg_pool import ConnectionPool
 class ChatSaver(PostgresSaver):
     """Run checkpoint I/O off the event loop, including on Windows Proactor loops."""
 
+    def __init__(self, pool):
+        super().__init__(pool)
+        # Leave a connection available for checkpoint reads and writes.
+        self._approval_slots = asyncio.Semaphore(pool.max_size - 1)
+
+    @asynccontextmanager
+    async def approval_lock(self, thread_id):
+        """Serialize resume attempts across workers, only while processing a decision."""
+        async with self._approval_slots:
+            conn = await asyncio.to_thread(self.conn.getconn)
+            try:
+                def acquire():
+                    conn.execute("BEGIN")
+                    return conn.execute(
+                        "SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0)) AS acquired",
+                        ("deskpilot:approval:" + thread_id,),
+                    ).fetchone()["acquired"]
+
+                yield await asyncio.to_thread(acquire)
+            finally:
+                try:
+                    await asyncio.to_thread(conn.rollback)
+                finally:
+                    self.conn.putconn(conn)
+
     async def aget_tuple(self, config):
         return await asyncio.to_thread(self.get_tuple, config)
 

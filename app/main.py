@@ -7,6 +7,7 @@ from app.agent.core.graph import build_graph
 from app.agent.core.llm import create_llm
 from app.agent.memory.postgres import postgres_memory
 from app.agent.routes.agent_routes import router as agent_router
+from app.agent.routes.approval_routes import router as approval_router
 from app.auth.routes.auth_routes import router as auth_router
 from app.mcp_server.config import DATABASE_URL
 from app.rag.dependencies.injection import Vector_Store
@@ -43,6 +44,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 app.include_router(router)
 app.include_router(agent_router)
+app.include_router(approval_router)
 app.include_router(auth_router)
 
 
