@@ -49,7 +49,7 @@ def search(
     query: str,
     initial_top_k: int = Query(30, ge=1),
     final_top_k: int = Query(5, ge=1),
-    threshold: float | None = None,
+    threshold: float | None = 0.0,
 ):
     # Performs a hybrid search on the vector store and optionally reranks results using a neural model
     retriever = request.app.state.retriever
