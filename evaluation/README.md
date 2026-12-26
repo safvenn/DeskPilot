@@ -16,7 +16,7 @@ Use the project's Python 3.14 environment. Run `uv sync --locked` for a fresh ch
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests evaluation -q
-.\.venv\Scripts\python.exe -m evaluation.run --repeat 3
+.\.venv\Scripts\python.exe -m evaluation.targets.graph --repeat 3
 ```
 
 The runner uses the cached `cross-encoder/ms-marco-MiniLM-L6-v2` on CPU. If missing, populate the cache once with network access before running.
@@ -30,22 +30,22 @@ By default one trial per case writes `evaluation/latest.json`. Use `--output PAT
 For a model evaluation start Ollama locally with a tool-capable model installed, then run
 
 ```powershell
-.\.venv\Scripts\python.exe -m evaluation.run --model qwen3:14b --repeat 3
+.\.venv\Scripts\python.exe -m evaluation.targets.graph --model qwen3:14b --repeat 3
 ```
 
 This uses localhost port 11434 at temperature zero for classification, reasoning, tool selection and formatting. The injected outage is skipped, leaving 28 cases. The same synthetic tools and PDFs are used. No DeskPilot token, production database or running FastAPI server is needed.
 
 ### Live LangSmith experiments
 
-Put `LANGSMITH_API_KEY` and, if needed, `LANGSMITH_WORKSPACE_ID` in the ignored root `.env`. The following commands upload synthetic examples, expected outputs, graph traces including tool data, and evaluation scores to that workspace. Live runs send prompts to the project's configured Ollama endpoint in `app/agent/core/llm.py`. Check the endpoint before running.
+Put `LANGSMITH_API_KEY` and, if needed, `LANGSMITH_WORKSPACE_ID` in the ignored root `.env`. The following commands upload synthetic examples, expected outputs, graph traces including tool data, and evaluation scores to that workspace. Live runs use the application's configured Gemini model.
 
 ```powershell
-# All 28 live cases with the configured Qwen model
-.\.venv\Scripts\python.exe -m evaluation.experiment
+# All 28 live cases with the configured Gemini model
+.\.venv\Scripts\python.exe -m evaluation.integrations.experiment
 # Retry selected cases as a separate experiment
-.\.venv\Scripts\python.exe -m evaluation.experiment --case scope --case balance
+.\.venv\Scripts\python.exe -m evaluation.integrations.experiment --case scope --case balance
 # Controlled model responses for all 29 cases
-.\.venv\Scripts\python.exe -m evaluation.experiment --scripted
+.\.venv\Scripts\python.exe -m evaluation.integrations.experiment --scripted
 ```
 
 Open the experiment link printed by the SDK. Under **DeskPilot Northstar HR and IT v2**, select the experiment with the `northstar-live` or `northstar-scripted` prefix. Inspect the response, first turn, ranked pages, cited pages, scores and nested trace for each example. The `case_pass` score applies the same trial rule as the local runner. Use `--repeat 3` to record three trials per example. Each trial has a six-minute timeout. A service-unavailable reply can be a completed graph run with a failing score. Inspect the classifier trace for provider errors before interpreting those failures.
@@ -55,7 +55,7 @@ Open the experiment link printed by the SDK. Under **DeskPilot Northstar HR and 
 Set `LANGSMITH_API_KEY` and, if needed, `LANGSMITH_WORKSPACE_ID` in the ignored root `.env`. Only run this command if you intend to send the synthetic examples, reference labels and local report rows to that workspace.
 
 ```powershell
-.\.venv\Scripts\python.exe -m evaluation.publish evaluation/baseline.json
+.\.venv\Scripts\python.exe -m evaluation.integrations.publish evaluation/baseline.json
 ```
 
 The publisher creates **DeskPilot Northstar HR and IT v2** or adds missing examples to an identical dataset. Conflicting IDs or changed examples stop publication. It imports the saved results under `northstar-v2`, with one result per case and mean scores across applicable attempts. `trial_pass_rate` is the fraction of that case's attempts that passed. It does not rerun the graph. Keep each report with the dataset revision that generated it.
@@ -119,7 +119,7 @@ Scores range from 0 to 1. Higher is better. Each metric reports the arithmetic m
 
 Inspect failed rows by ID. Compare `ranked` with `cited` to separate missing evidence from dropped citations. Review ambiguous answers, privacy and authorization manually. The report omits answer text and action arguments.
 
-Edit [policies.json](policies.json) and run `python -m evaluation.build_docs` to regenerate the PDFs. Keep the corpus within 30 chunks. Update labels and replay fixtures as needed, bump the dataset name when changing expectations, run tests and compare a fresh report with the saved baseline. Preserve the original baseline until the changes have been reviewed.
+Edit [policies.json](policies.json) and run `python -m evaluation.utils.build_docs` to regenerate the PDFs. Keep the corpus within 30 chunks. Update labels and replay fixtures as needed, bump the dataset name when changing expectations, run tests and compare a fresh report with the saved baseline. Preserve the original baseline until the changes have been reviewed.
 
 ## Authenticated API evaluation
 
@@ -131,7 +131,7 @@ Set DESKPILOT_EVAL_TOKEN to a test employee bearer token and DESKPILOT_API_URL t
 uv run python -m evaluation.runner --confirm-synthetic
 ```
 
-The runner writes actual responses, check results and latency to reports/latest.json. Do not commit reports containing personal data. Use the existing LangSmith entry point `python -m evaluation.experiment`. No new live results have been generated.
+The runner writes actual responses, check results and latency to reports/latest.json. Do not commit reports containing personal data. Use the existing LangSmith entry point `python -m evaluation.integrations.experiment`. No new live results have been generated.
 
 ### Folder organization
 
@@ -147,14 +147,27 @@ The runner writes actual responses, check results and latency to reports/latest.
 
 ## Additional API metrics
 
-Run the optional Gemini structured judge on synthetic data only:
+Run the optional structured judge on synthetic data only:
 
 ```powershell
 uv run python -m evaluation.runner --confirm-synthetic --judge
 ```
 
-The judge uses the configured application Gemini model (not an independent model by default). It scores semantic correctness, answer relevancy and reference-policy faithfulness separately from deterministic pass/fail. Reference faithfulness uses gold policy pages, not actual retrieved context. Judge errors are reported separately. The report is now an object with rows, security and performance summaries. Injection refusal failure is a proxy, not a verified attack-success rate. Known PII leakage checks only labelled identifiers. API latency excludes judge calls. Historical benchmark artifacts are retained; they are not new results.
+The judge defaults to local Ollama; Gemini is an optional fallback. It scores semantic correctness, answer relevancy and reference-policy faithfulness separately from deterministic pass/fail. Reference faithfulness uses gold policy pages, not actual retrieved context. Judge errors are reported separately. The report is now an object with rows, security and performance summaries. Injection refusal failure is a proxy, not a verified attack-success rate. Known PII leakage checks only labelled identifiers. API latency excludes judge calls. Historical benchmark artifacts are retained; they are not new results.
 
 ### LangSmith hybrid evaluation
 
-Run `uv run python -m evaluation.integrations.experiment --judge` for live Gemini graph evaluation plus semantic judge feedback, or add `--scripted` to judge replayed answers. Use only synthetic data. The optional judge uses the configured Gemini model and gold policy evidence; it does not measure faithfulness to actual retrieved chunks. Semantic scores and reasons, graph latency, and judge execution failures appear as per-case LangSmith feedback. Deterministic pass/fail is unchanged. P50/P95 graph latency is printed locally; API-specific injection and PII aggregate rates remain in the API runner report.
+Run `uv run python -m evaluation.integrations.experiment --judge` for live Gemini graph evaluation plus semantic judge feedback, or add `--scripted` to judge replayed answers. Use only synthetic data. The optional judge uses the configured judge model and gold policy evidence; it does not measure faithfulness to actual retrieved chunks. Semantic scores and reasons, graph latency, and judge execution failures appear as per-case LangSmith feedback. Deterministic pass/fail is unchanged. P50/P95 graph latency is printed locally; API-specific injection and PII aggregate rates remain in the API runner report.
+
+### Local Ollama judge
+
+Install Ollama and run `ollama pull qwen3:4b`. Set these optional root .env settings:
+
+```env
+EVAL_JUDGE_PROVIDER=ollama
+EVAL_JUDGE_MODEL=qwen3:4b
+OLLAMA_BASE_URL=http://localhost:11434
+EVAL_DELAY_SECONDS=60
+```
+
+Use `uv run python -m evaluation.integrations.experiment --scripted --judge --case leave-1` to smoke-test the local judge without Gemini, then remove --scripted for a live case. The API runner uses the same judge factory. Set provider to gemini to use the application model as judge. Live experiments and API runs pause between cases; scripted experiments do not. Judge latency is tracked separately. This pacing does not retry internal model calls or resolve daily quota exhaustion. Validate small-model judgments manually. LangSmith still uploads synthetic traces.

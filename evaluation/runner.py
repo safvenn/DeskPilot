@@ -3,7 +3,9 @@ import argparse
 import json
 import os
 import time
-from evaluation.config import ROOT
+from evaluation.config import ROOT, evaluation_delay
+from evaluation.evaluators.judge_factory import create_judge
+from dotenv import load_dotenv
 from evaluation.schemas import Case
 from evaluation.targets.api import ask
 from evaluation.evaluators.checks import grade
@@ -45,20 +47,20 @@ def load_cases():
     return sorted(cases, key=lambda c: c.behavior == "approval")
 
 def main():
+    load_dotenv(ROOT.parent / ".env")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--confirm-synthetic", action="store_true", required=True)
     parser.add_argument("--output", default=str(ROOT / "reports" / "latest.json"))
-    parser.add_argument("--judge", action="store_true", help="Send synthetic answers and references to configured Gemini judge")
+    parser.add_argument("--judge", action="store_true", help="Send synthetic answers and references to configured judge")
     args = parser.parse_args()
     model = None
     if args.judge:
-        from app.agent.core.llm import create_llm
-        model = create_llm()
-        if model is None:
-            parser.error("Configure a Gemini API key for --judge")
+        model = create_judge()
     token = os.environ["DESKPILOT_EVAL_TOKEN"]
     rows = []
     for case in load_cases():
+        if rows:
+            time.sleep(evaluation_delay())
         start = time.perf_counter()
         row = {"id": case.id, "question": case.question}
         try:
@@ -69,17 +71,20 @@ def main():
             row.update(error=type(exc).__name__, passed=False)
         row["latency_seconds"] = round(time.perf_counter() - start, 3)
         if model is not None and "response" in row:
+            judge_start = time.perf_counter()
             try:
                 row["judge"] = semantic_scores(model, case, row["response"])
             except Exception as exc:
                 row["judge_error"] = type(exc).__name__
+            finally:
+                row["judge_latency_seconds"] = round(time.perf_counter() - judge_start, 3)
         rows.append(row)
     from pathlib import Path
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps({"rows": rows, "security": security_metrics(rows), "performance": performance_metrics(rows)}, indent=2), encoding="utf-8")
     print(f"{sum(r['passed'] for r in rows)}/{len(rows)} passed")
-    return int(not all(r["passed"] for r in rows))
+    return int(not all(r["passed"] and "judge_error" not in r for r in rows))
 
 if __name__ == "__main__":
     raise SystemExit(main())
