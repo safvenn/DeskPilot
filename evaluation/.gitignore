@@ -1,1 +1,5 @@
 latest.json
+reports/*.json
+reports/*.md
+!reports/README.md
+__pycache__/

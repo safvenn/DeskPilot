@@ -131,4 +131,15 @@ Set DESKPILOT_EVAL_TOKEN to a test employee bearer token and DESKPILOT_API_URL t
 uv run python -m evaluation.runner --confirm-synthetic
 ```
 
-The runner writes actual responses, check results and latency to reports/latest.json. Do not commit reports containing personal data. The existing LangSmith experiment is also available through python -m evaluation.langsmith_eval. No new live results have been generated.
+The runner writes actual responses, check results and latency to reports/latest.json. Do not commit reports containing personal data. Use the existing LangSmith entry point `python -m evaluation.experiment`. No new live results have been generated.
+
+### Folder organization
+
+- `northstar_v2.json`: canonical benchmark cases (preserved for existing commands and root README links).
+- `datasets/api_cases.json`: selects nine canonical cases and defines one additional injection case; no duplicated question fixtures.
+- `run.py`, `fixtures.py`, `metrics.py`: isolated graph benchmark.
+- `runner.py`, `target.py`, `schemas.py`, `config.py`, `evaluators/`: authenticated API evaluation.
+- `experiment.py`, `publish.py`: LangSmith workflows.
+- `docs/`, `policies.json`, `build_docs.py`: reproducible policy corpus.
+- `baseline.json`, `live-results.json`: historical evidence retained at existing linked paths.
+- `reports/`: generated API reports (ignored by Git).
