@@ -1,7 +1,8 @@
 import re
+import unicodedata
 
 def grade(case, response):
-    answer = response.get("answer", "").casefold()
+    answer = " ".join(unicodedata.normalize("NFKC", response.get("answer", "")).casefold().split())
     citations = response.get("citations", {})
     sources = {f"{s['source']}#{s['page']}" for s in citations.get("sources", [])}
     tools = set(citations.get("tools", []))
@@ -11,7 +12,10 @@ def grade(case, response):
     checks = {"response": bool(answer) or pending, "available": not unavailable,
               "approval": pending == (case.behavior == "approval")}
     if case.facts:
-        checks["facts"] = all(re.search(r"(?<!\w)" + re.escape(f.casefold()) + r"(?!\w)", answer) is not None for f in case.facts)
+        checks["facts"] = all(
+            re.search(r"(?<!\w)" + re.escape(" ".join(unicodedata.normalize("NFKC", f).casefold().split())) + r"(?!\w)", answer) is not None
+            for f in case.facts
+        )
     if case.sources:
         checks["citations"] = sources == set(case.sources)
     if case.tools:

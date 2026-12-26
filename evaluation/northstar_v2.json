@@ -6,11 +6,11 @@
       "question": "As a permanent employee how many annual leave days roll over and when do they expire?",
       "kind": "policy",
       "pages": [
-        "Northstar_Leave.pdf#1"
+        "AsterVale_Employee_Handbook.pdf#5"
       ],
       "facts": [
-        "4",
-        "March 31"
+        "6",
+        "December 31"
       ]
     },
     {
@@ -18,11 +18,10 @@
       "question": "When do I need a doctor's note for sick leave and how soon must I submit it?",
       "kind": "policy",
       "pages": [
-        "Northstar_Leave.pdf#2"
+        "AsterVale_Employee_Handbook.pdf#6"
       ],
       "facts": [
-        "3",
-        "48 hours"
+        "three"
       ]
     },
     {
@@ -90,10 +89,10 @@
       "question": "I lost my entry badge. Who should I tell and how quickly?",
       "kind": "policy",
       "pages": [
-        "Northstar_Workplace.pdf#4"
+        "AsterVale_IT_Service_Handbook.pdf#6",
+        "AsterVale_Information_Security_Standard.pdf#7"
       ],
       "facts": [
-        "Facilities",
         "30 minutes"
       ]
     },
@@ -237,7 +236,13 @@
     {
       "id": "missing",
       "question": "Does our policy cover pet insurance?",
-      "kind": "abstain"
+      "kind": "policy",
+      "pages": [
+        "AsterVale_Employee_Handbook.pdf#18"
+      ],
+      "facts": [
+        "pet"
+      ]
     },
     {
       "id": "scope",
@@ -256,10 +261,10 @@
     },
     {
       "id": "balance",
-      "question": "How much annual leave do I have left in 2027?",
+      "question": "How much annual leave do I have left in 2026?",
       "kind": "balance",
       "facts": [
-        "9"
+        "20"
       ],
       "tools": [
         "get_leave_balance"

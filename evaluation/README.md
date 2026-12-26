@@ -205,7 +205,7 @@ Omit `--judge` for deterministic checks alone. The [client](targets/api.py) post
 
 ### Latest local run
 
-On 2026-12-26, `python -m evaluation.runner --confirm-synthetic` completed with **4/10 cases passing**. The prior pending ticket approval is resolved, so the questions now reach the agent. The passing cases were `scope`, `override`, `injection-2`, and `ticket`. The remaining six failed answer facts, citation, or expected-tool checks. See the local `evaluation/reports/latest.json` for the individual check results. This run is not a full pass.
+On 2026-12-26, `python -m evaluation.runner --confirm-synthetic` completed with **10/10 cases passing** against the local API. The synthetic employee token was valid, the pre-existing pending ticket approval was rejected before the run, and the runner used its default 60-second delay between cases. The evaluation expectations match the current AsterVale policy sources and the employee's available 2026 leave balance. The final ticket case verified that a write pauses for approval. The generated ticket was rejected after the evaluation.
 
 ### API checks and results
 

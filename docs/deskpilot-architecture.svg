@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">DeskPilot HR and IT Helpdesk Architecture</title>
+  <desc id="desc">Employee text and voice requests enter FastAPI. Voice is transcribed by Whisper. Both paths use the same authenticated LangGraph agent, input and output guardrails, policy retrieval, authorized MCP database tools, and human approval before write actions. Voice answers are spoken by ElevenLabs.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7f9ff"/>
+      <stop offset="1" stop-color="#edf3ff"/>
+    </linearGradient>
+    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#153e75"/>
+      <stop offset="1" stop-color="#245db2"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#243b5a" flood-opacity=".13"/>
+    </filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#607995"/>
+    </marker>
+    <marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#2871cc"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "Segoe UI", Arial, sans-serif; fill: #18314f; }
+      .title { font-size: 34px; font-weight: 750; fill: white; }
+      .subtitle { font-size: 15px; fill: #d8e8ff; }
+      .heading { font-size: 18px; font-weight: 700; }
+      .label { font-size: 15px; font-weight: 650; }
+      .small { font-size: 12px; fill: #526984; }
+      .micro { font-size: 11px; fill: #637a95; }
+      .card { fill: white; stroke: #d7e2ef; stroke-width: 1.4; rx: 16; filter: url(#shadow); }
+      .blue { fill: #edf5ff; stroke: #83b4ed; }
+      .violet { fill: #f4f0ff; stroke: #b5a1ed; }
+      .green { fill: #edfbf5; stroke: #83c9a5; }
+      .orange { fill: #fff5e9; stroke: #e8b26e; }
+      .line { fill: none; stroke: #607995; stroke-width: 2.1; marker-end: url(#arrow); }
+      .lineBlue { fill: none; stroke: #2871cc; stroke-width: 2.3; marker-end: url(#arrowBlue); }
+      .dash { fill: none; stroke: #8094ac; stroke-width: 1.8; stroke-dasharray: 6 6; marker-end: url(#arrow); }
+      .tag { font-size: 11px; font-weight: 700; letter-spacing: .5px; }
+    </style>
+  </defs>
+  <rect width="1440" height="900" fill="url(#bg)"/>
+  <rect x="36" y="28" width="1368" height="102" rx="22" fill="url(#hero)"/>
+  <text x="72" y="76" class="title">DeskPilot</text>
+  <text x="72" y="105" class="subtitle">HR &amp; IT helpdesk · LangGraph · FastAPI · MCP · guarded text and voice</text>
+  <rect x="1195" y="55" width="170" height="44" rx="22" fill="#ffffff" fill-opacity=".14" stroke="#b4d4ff" stroke-opacity=".5"/>
+  <text x="1280" y="83" text-anchor="middle" class="subtitle" style="font-weight:700">SYSTEM OVERVIEW</text>
+
+  <!-- Request and response paths -->
+  <rect x="48" y="178" width="190" height="92" class="card blue"/>
+  <text x="143" y="211" text-anchor="middle" class="heading">Employee</text>
+  <text x="143" y="238" text-anchor="middle" class="small">Web chat or microphone</text>
+  <rect x="292" y="154" width="190" height="75" class="card violet"/>
+  <text x="387" y="184" text-anchor="middle" class="label">Speech to text</text>
+  <text x="387" y="207" text-anchor="middle" class="small">Groq Whisper</text>
+  <rect x="292" y="257" width="190" height="75" class="card blue"/>
+  <text x="387" y="288" text-anchor="middle" class="label">Text request</text>
+  <text x="387" y="311" text-anchor="middle" class="small">Browser UI</text>
+  <path d="M238 213H266V192H292" class="lineBlue"/>
+  <path d="M266 213V294H292" class="lineBlue"/>
+  <rect x="540" y="201" width="192" height="94" class="card"/>
+  <text x="636" y="237" text-anchor="middle" class="heading">FastAPI</text>
+  <text x="636" y="263" text-anchor="middle" class="small">Bearer auth · routes</text>
+  <path d="M482 192H510V228H540" class="line"/>
+  <path d="M482 294H510V268H540" class="line"/>
+
+  <!-- Main guarded agent -->
+  <rect x="790" y="156" width="260" height="365" rx="24" fill="#f7faff" stroke="#b8cbe0" stroke-width="1.6"/>
+  <text x="920" y="187" text-anchor="middle" class="tag" fill="#476789">LANGGRAPH AGENT FLOW</text>
+  <rect x="826" y="209" width="188" height="58" class="card orange"/>
+  <text x="920" y="235" text-anchor="middle" class="label">Input guardrail</text>
+  <text x="920" y="254" text-anchor="middle" class="micro">Injection and HR/IT scope</text>
+  <rect x="826" y="295" width="188" height="58" class="card blue"/>
+  <text x="920" y="321" text-anchor="middle" class="label">Prepare history</text>
+  <text x="920" y="340" text-anchor="middle" class="micro">Postgres checkpoint context</text>
+  <rect x="826" y="381" width="188" height="68" class="card violet"/>
+  <text x="920" y="410" text-anchor="middle" class="label">Chatbot and tools</text>
+  <text x="920" y="432" text-anchor="middle" class="micro">Groq GPT-OSS 20B</text>
+  <rect x="826" y="469" width="188" height="35" rx="11" fill="#eaf8f1" stroke="#8bcba9"/>
+  <text x="920" y="492" text-anchor="middle" class="small" style="font-weight:650">Format answer + citations</text>
+  <path d="M732 248H770V238H826" class="lineBlue"/>
+  <path d="M920 267V295" class="line"/>
+  <path d="M920 353V381" class="line"/>
+  <path d="M920 449V469" class="line"/>
+  <path d="M826 238H802V410H826" class="dash"/>
+  <text x="786" y="325" text-anchor="middle" class="micro" transform="rotate(-90 786 325)">blocked → refusal</text>
+
+  <!-- Tools and stores -->
+  <rect x="1104" y="178" width="250" height="104" class="card blue"/>
+  <text x="1229" y="211" text-anchor="middle" class="heading">Policy search</text>
+  <text x="1229" y="238" text-anchor="middle" class="small">Dense + BM25 · reranking</text>
+  <text x="1229" y="260" text-anchor="middle" class="small">Qdrant · source pages</text>
+  <path d="M1014 407H1072V229H1104" class="lineBlue"/>
+  <text x="1083" y="318" class="micro" transform="rotate(-90 1083 318)">search_knowledge_base</text>
+  <path d="M1104 261H1077V407H1014" class="dash"/>
+
+  <rect x="1104" y="324" width="250" height="104" class="card green"/>
+  <text x="1229" y="357" text-anchor="middle" class="heading">MCP server</text>
+  <text x="1229" y="384" text-anchor="middle" class="small">Bearer-scoped employee tools</text>
+  <text x="1229" y="406" text-anchor="middle" class="small">Leave · profile · assets · tickets</text>
+  <path d="M1014 412H1104" class="lineBlue"/>
+  <path d="M1104 412H1077V420H1014" class="dash"/>
+  <rect x="1104" y="470" width="250" height="92" class="card"/>
+  <text x="1229" y="505" text-anchor="middle" class="heading">PostgreSQL</text>
+  <text x="1229" y="532" text-anchor="middle" class="small">Supabase · records and memory</text>
+  <path d="M1229 428V470" class="line"/>
+  <path d="M1050 319H1092V516H1104" class="dash"/>
+  <text x="1069" y="503" class="micro" transform="rotate(-90 1069 503)">LangGraph checkpoint</text>
+
+  <!-- Human approval -->
+  <rect x="540" y="400" width="192" height="106" class="card orange"/>
+  <text x="636" y="435" text-anchor="middle" class="heading">Human approval</text>
+  <text x="636" y="462" text-anchor="middle" class="small">Review · edit · reject</text>
+  <text x="636" y="484" text-anchor="middle" class="micro">Writes pause before execution</text>
+  <path d="M826 416H770V453H732" class="line"/>
+  <text x="788" y="401" text-anchor="middle" class="micro">write proposal</text>
+  <path d="M636 400V330H790V416H826" class="lineBlue"/>
+  <text x="701" y="322" class="micro">approved → tools</text>
+  <path d="M636 506V605H922V521" class="dash"/>
+  <text x="675" y="592" class="micro">rejected → safe response</text>
+
+  <!-- Output path -->
+  <rect x="790" y="594" width="260" height="92" class="card orange"/>
+  <text x="920" y="628" text-anchor="middle" class="heading">Output guardrail</text>
+  <text x="920" y="655" text-anchor="middle" class="small">PII masking before response</text>
+  <path d="M920 521V594" class="line"/>
+  <rect x="1104" y="610" width="250" height="76" class="card violet"/>
+  <text x="1229" y="640" text-anchor="middle" class="label">Text and speech response</text>
+  <text x="1229" y="665" text-anchor="middle" class="small">ElevenLabs text to speech</text>
+  <path d="M1050 640H1104" class="lineBlue"/>
+  <path d="M1104 665H1082V720H143V270" class="dash"/>
+  <text x="164" y="737" class="micro">Reply returns to employee</text>
+
+  <!-- Legend -->
+  <rect x="48" y="790" width="1306" height="62" rx="15" fill="#fff" stroke="#d7e2ef"/>
+  <text x="76" y="827" class="tag" fill="#476789">FLOW KEY</text>
+  <path d="M190 821H256" class="lineBlue"/>
+  <text x="270" y="826" class="small">request / tool call</text>
+  <path d="M435 821H501" class="dash"/>
+  <text x="515" y="826" class="small">return / checkpoint</text>
+  <rect x="700" y="808" width="24" height="24" rx="7" fill="#fff5e9" stroke="#e8b26e"/>
+  <text x="737" y="826" class="small">guardrail or approval</text>
+  <rect x="948" y="808" width="24" height="24" rx="7" fill="#edf5ff" stroke="#83b4ed"/>
+  <text x="985" y="826" class="small">application component</text>
+</svg>
