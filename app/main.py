@@ -14,6 +14,8 @@ from app.rag.dependencies.injection import Vector_Store
 from app.rag.dependencies.reranker import Reranker
 from app.rag.dependencies.retireval import RAGRetriver
 from app.rag.routes.file_upload_route import router
+from app.voice.routes.voice_routes import router as voice_router
+
 
 
 @asynccontextmanager
@@ -46,6 +48,8 @@ app.include_router(router)
 app.include_router(agent_router)
 app.include_router(approval_router)
 app.include_router(auth_router)
+app.include_router(voice_router)
+
 
 
 @app.get("/")
