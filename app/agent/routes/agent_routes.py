@@ -20,7 +20,7 @@ async def chat(
         raise HTTPException(422, "Message required")
     graph = request.app.state.graph
     if graph is None:
-        raise HTTPException(503, "Gemini is not configured")
+        raise HTTPException(503, "Agent is unavailable")
 
     return await run_chat(
         prompt=prompt,

@@ -105,6 +105,27 @@ def test_review_edit_and_replay(monkeypatch, allowed_query):
         assert client.post("/agent/resume", json=approve).status_code == 409
 
 
+def test_pending_approval_masks_pii_without_changing_checkpointed_arguments(monkeypatch, allowed_query):
+    description = "Contact safvan@example.org or call +91 98765 43210."
+    model, writes = setup_agent(monkeypatch, [
+        ("create_ticket", {**TICKET, "description": description}),
+    ])
+    with client_for(model) as client:
+        pending = client.post("/agent/chat", params={"prompt": "Open a support ticket"}).json()
+        shown = pending["actions"][0]["arguments"]["description"]
+        assert "safvan@example.org" not in shown
+        assert "98765 43210" not in shown
+        assert "sa****@example.org" in shown
+        assert "******3210" in shown
+        assert "safvan@example.org" not in client.get("/agent/pending").text
+
+        response = client.post("/agent/resume", json={
+            "approval_id": pending["approval_id"], "decision": "approve",
+        })
+        assert response.status_code == 200
+        assert writes == [("alice", "create_ticket", "VPN")]
+
+
 def test_reject_batch(monkeypatch, allowed_query):
     model, writes = setup_agent(monkeypatch, [
         ("apply_leave", LEAVE),

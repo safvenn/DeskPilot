@@ -6,6 +6,7 @@ from langgraph.types import Command
 from pydantic import ValidationError
 
 from app.agent.schemas.approval import WRITE_TOOLS, ApprovalDecision, PendingApproval
+from app.agent.guardrails.output.pii import redact_pii
 
 
 @asynccontextmanager
@@ -25,15 +26,30 @@ async def conversation(user, graph, chat_locks, *, resuming=False):
 
 
 def approval_preview(pause) -> PendingApproval:
-    return PendingApproval(
-        approval_id=pause.id,
-        actions=pause.value["actions"],
+    pending = pause if isinstance(pause, PendingApproval) else PendingApproval(
+        approval_id=pause.id, actions=pause.value["actions"]
     )
+    # Build a display-only copy. Checkpointed action arguments remain intact for
+    # validation and execution after the user approves the request.
+    return pending.model_copy(update={
+        "actions": [
+            action.model_copy(update={
+                "arguments": {
+                    key: redact_pii(value) if isinstance(value, str) else value
+                    for key, value in action.arguments.items()
+                }
+            })
+            for action in pending.actions
+        ]
+    })
 
 
 async def get_pending(graph, config) -> PendingApproval | None:
     snapshot = await graph.aget_state(config)
-    return approval_preview(snapshot.interrupts[0]) if snapshot.interrupts else None
+    if not snapshot.interrupts:
+        return None
+    pause = snapshot.interrupts[0]
+    return PendingApproval(approval_id=pause.id, actions=pause.value["actions"])
 
 
 def resume_command(pending: PendingApproval | None, decision: ApprovalDecision):

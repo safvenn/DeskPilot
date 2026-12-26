@@ -1,18 +1,21 @@
+"""Groq chat models shared by the API, notebook and evaluations."""
 import os
 
+import httpx
 from dotenv import load_dotenv
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_groq import ChatGroq
+
+DEFAULT_MODEL = "openai/gpt-oss-20b"
 
 
-def create_llm() -> ChatGoogleGenerativeAI | None:
+def create_llm(model: str | None = None, *, http_async_client: httpx.AsyncClient | None = None) -> ChatGroq:
     load_dotenv()
-    key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
-    if not key:
-        return None
-    return ChatGoogleGenerativeAI(
-        model=os.getenv("GEMINI_MODEL") or "gemini-3.5-flash",
-        api_key=key,
-        vertexai=False,
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not api_key:
+        raise ValueError("GROQ_API_KEY is required for Groq inference")
+    return ChatGroq(
+        model=model or os.getenv("GROQ_MODEL") or DEFAULT_MODEL,
+        api_key=api_key,
+        temperature=0,
+        http_async_client=http_async_client,
     )
-
-

@@ -1,4 +1,5 @@
-from evaluation.integrations.experiment import feedback, judge_case
+from evaluation.integrations.experiment import feedback
+from evaluation.targets.graph import judge_case
 
 def test_judge_feedback():
     rows = feedback({"passed": True, "scores": {"recall5": 1},

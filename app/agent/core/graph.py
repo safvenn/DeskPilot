@@ -1,6 +1,6 @@
 from functools import partial
 
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.language_models import BaseChatModel
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 
@@ -15,7 +15,7 @@ from app.agent.nodes.refuse import refusal_node
 from app.agent.nodes.output_guardrails import output_guardrail
 
 
-def build_graph(llm: ChatGoogleGenerativeAI, checkpointer: BaseCheckpointSaver):
+def build_graph(llm: BaseChatModel, checkpointer: BaseCheckpointSaver):
     def guardrail_condition(state: State):
         return "allowed" if state["guardrail_allowed"] else "blocked"
 

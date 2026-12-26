@@ -1,6 +1,7 @@
 FROM python:3.14-slim
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.4 /uv /uvx /bin/
+# uv 0.14.0
+COPY --from=ghcr.io/astral-sh/uv@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f /uv /uvx /bin/
 
 WORKDIR /app
 
@@ -12,11 +13,9 @@ ENV PYTHONUNBUFFERED=1 \
 
 COPY pyproject.toml uv.lock ./
 
-# The retired Streamlit workspace remains in the repository metadata.
-# Remove its declaration inside the image and use the existing frozen lock
-# for the root project's dependencies only.
-RUN python -c "from pathlib import Path; p=Path('pyproject.toml'); s=p.read_text(); start=s.index('[tool.uv.workspace]'); end=s.index('[tool.basedpyright]', start); p.write_text(s[:start]+s[end:])" \
-    && uv sync --frozen --no-install-project
+RUN --mount=type=cache,target=/root/.cache/uv \
+    UV_HTTP_TIMEOUT=300 UV_CONCURRENT_DOWNLOADS=4 \
+    uv sync --locked --no-install-project --link-mode=copy
 
 COPY app/ app/
 COPY frontend2/public/ frontend2/public/

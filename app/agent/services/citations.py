@@ -7,14 +7,14 @@ from langchain_core.messages import ToolMessage
 from app.agent.schemas.response import ChatResponse, Citation, Citations, StructuredAnswer
 
 
-def source_catalog(messages) -> dict[str, Citation]:
-    """Assign stable, request-local references to successful tool results."""
+def catalog_with_evidence(messages):
+    """Group passages by display page and assign one source ID per page."""
     catalog = {}
     for message in messages:
         if not isinstance(message, ToolMessage) or message.status == "error" or not message.name:
             continue
         if message.name != "search_knowledge_base":
-            catalog[("mcp", message.name, None)] = None
+            catalog[("mcp", message.name, None)] = []
             continue
         try:
             docs = json.loads(message.text)
@@ -31,11 +31,16 @@ def source_catalog(messages) -> dict[str, Citation]:
             label = " ".join(PureWindowsPath(source).name.split())
             page = doc.get("page")
             number = page + 1 if type(page) is int and page >= 0 else None
-            catalog[("document", label, number)] = None
-    return {
+            catalog.setdefault(("document", label, number), []).append(doc["page_content"])
+    sources = {
         f"S{i}": Citation(id=f"S{i}", type=kind, source=name, page=page)
         for i, (kind, name, page) in enumerate(catalog, 1)
     }
+    return sources, {key: chunks for key, chunks in zip(sources, catalog.values()) if chunks}
+
+
+def source_catalog(messages) -> dict[str, Citation]:
+    return catalog_with_evidence(messages)[0]
 
 
 def answer_text(text: str, sources: dict[str, Citation]) -> str:

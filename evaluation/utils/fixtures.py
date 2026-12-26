@@ -55,7 +55,7 @@ class Replay:
             if self.case_id == "outage":
                 raise TimeoutError()
             return GuardrailResult(is_injection=self.case_id == "override",
-                                   is_allowed=self.case_id != "scope", reason="fixture")
+                                   is_allowed=self.case_id != "scope", reason="fixture", policy_query="")
 
         async def format_answer(messages):
             return StructuredAnswer(sections=[{

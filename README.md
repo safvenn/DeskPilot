@@ -26,7 +26,7 @@ flowchart TD
     API --> G[Input guardrail]
     G -->|Blocked| R[Refusal]
     G -->|Allowed| H[Prepare history]
-    H --> A[LangGraph chatbot / Gemini]
+    H --> A[LangGraph chatbot / Groq]
     A -->|Read tools| T[ToolNode]
     T --> Q[Hybrid RAG / Qdrant]
     T --> M[MCP / PostgreSQL]
@@ -45,13 +45,13 @@ flowchart TD
 
 | Layer | Technology |
 | --- | --- |
-| Agent | LangGraph, LangChain, Gemini |
+| Agent | LangGraph, LangChain, Groq GPT-OSS 20B |
 | API | FastAPI, Pydantic, Uvicorn |
 | Retrieval | Qdrant Cloud, MiniLM dense embeddings, BM25, cross-encoder |
 | Database and authentication | Supabase, PostgreSQL |
 | Tool protocol | MCP, streamable HTTP |
 | Voice | Groq Whisper, ElevenLabs |
-| Evaluation | pytest, LangSmith, optional Ollama judge |
+| Evaluation | pytest, LangSmith, optional Groq judge |
 | Packaging | uv, pip, Docker |
 
 ## Getting started
@@ -90,8 +90,8 @@ SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 SUPABASE_KEY=YOUR_SUPABASE_KEY
 QDRANT_URL=https://YOUR_QDRANT_CLUSTER
 QDRANT_API_KEY=YOUR_QDRANT_KEY
-GOOGLE_API_KEY=YOUR_GOOGLE_KEY
-GEMINI_MODEL=gemini-3.5-flash
+GROQ_MODEL=openai/gpt-oss-20b
+EVAL_JUDGE_MODEL=openai/gpt-oss-20b
 MCP_HOST=127.0.0.1
 MCP_SERVER_URL=http://127.0.0.1:8001/mcp
 GROQ_API_KEY=YOUR_GROQ_KEY
@@ -99,7 +99,7 @@ ELEVENLABS_API_KEY=YOUR_ELEVENLABS_KEY
 ELEVENLABS_VOICE_ID=YOUR_VOICE_ID
 ```
 
-Provision the application's PostgreSQL schema and test employee records, configure Supabase authentication, and enable Qdrant Cloud inference. Select a Gemini model available to your API key. The first run may download reranker weights.
+Provision the application's PostgreSQL schema and test employee records, configure Supabase authentication, and enable Qdrant Cloud inference. Set `GROQ_API_KEY` for chat and speech recognition. The input guardrail, history summaries, agent, tool selection and formatting use `GROQ_MODEL`. The optional judge uses `EVAL_JUDGE_MODEL`. Both default to `openai/gpt-oss-20b` on Groq. Employee questions, relevant conversation history and tool results may be sent to Groq. Restart the API after changing settings. The first run may download reranker weights.
 
 ### 3. Start the MCP server
 
@@ -121,16 +121,28 @@ Sign in with a configured employee account. Upload HR/IT policy PDFs using an au
 
 ## Docker
 
-The repository includes a Dockerfile for the backend and bundled frontend.
+If you do not have a `.env` file, copy `.env.example` to `.env`. Set the
+Supabase, Qdrant and Groq credentials and configure the application tables
+before starting the containers. Use a direct PostgreSQL connection or the
+Supabase session pooler for chat memory. Compose builds one image for the
+API and MCP server. The API serves the UI at http://127.0.0.1:8000/frontend/
+and connects to MCP over the internal Docker network.
 
-```bash
-docker build -t deskpilot .
-docker network create deskpilot-net
-docker run -d --name mcp --network deskpilot-net --env-file .env -e MCP_HOST=0.0.0.0 deskpilot python -m app.mcp_server.mcp_server
-docker run --rm --network deskpilot-net --env-file .env -e MCP_SERVER_URL=http://mcp:8001/mcp -p 8000:8000 deskpilot
+```powershell
+docker compose config --quiet
+docker compose up --build
 ```
 
-These commands require configured external services. A committed Compose file and standalone environment template are not currently available on master.
+The database bootstrap script applies the committed access-control and RAG
+migrations to a Supabase project with the existing DeskPilot HR/IT baseline
+tables. It does not create that original baseline or add employee records.
+
+```powershell
+python -m scripts.init_database
+```
+
+Set `DATABASE_URL` in the current shell first. Use a development project and
+synthetic users. Do not use an employee-data export as a seed file.
 
 ## Testing and evaluation
 

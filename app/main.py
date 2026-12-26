@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager, nullcontext
 from pathlib import Path
 from weakref import WeakValueDictionary
 
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -44,9 +45,10 @@ async def lifespan(app: FastAPI):
     app.state.reranker = Reranker()
     app.state.vector_store = Vector_Store()
     app.state.retriever = RAGRetriver(vectorstore=app.state.vector_store, reranker=app.state.reranker)
-    app.state.llm = create_llm()
+    transport = httpx.AsyncClient()
 
     try:
+        app.state.llm = create_llm(http_async_client=transport)
         memory = postgres_memory(DATABASE_URL) if app.state.llm is not None else nullcontext()
         async with memory as saver:
             app.state.chat_locks = WeakValueDictionary()
@@ -54,8 +56,7 @@ async def lifespan(app: FastAPI):
             yield
     finally:
         app.state.graph = None
-        if app.state.llm is not None:
-            await app.state.llm.aclose()
+        await transport.aclose()
         app.state.llm = None
         app.state.vector_store.client.close()
         app.state.vector_store = None

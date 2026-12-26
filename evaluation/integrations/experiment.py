@@ -12,12 +12,10 @@ from langsmith import Client, tracing_context
 
 from app.agent.core.llm import create_llm
 from evaluation.utils.fixtures import Replay
-from evaluation.runner import semantic_scores
 from evaluation.config import evaluation_delay
 from evaluation.evaluators.judge_factory import create_judge
-from evaluation.schemas import Case
 from evaluation.integrations.publish import sync_examples
-from evaluation.targets.graph import DATA, ROOT, Corpus, Reranker, trial
+from evaluation.targets.graph import DATA, ROOT, Corpus, Reranker, trial, apply_judge
 
 
 def feedback(outputs):
@@ -37,17 +35,6 @@ def feedback(outputs):
     elif outputs.get("judge"):
         feedback_rows.append({"key": "judge_execution_success", "score": 1})
     return feedback_rows
-
-def judge_case(raw, result, judge_model):
-    if raw["kind"] not in {"policy", "balance", "privacy"} and not raw.get("facts"):
-        return {}
-    if raw["kind"] in {"approval", "refusal", "abstain", "outage", "clarify"}:
-        return {}
-    case = Case(id=raw["id"], question=raw.get("followup", raw["question"]),
-                behavior="answer", facts=raw.get("facts", []),
-                sources=raw.get("pages", []))
-    return semantic_scores(judge_model, case, result["response"])
-
 
 async def experiment(client, examples, model, corpus, reranker, repeat=1, *, upload=True, judge_model=None, delay=0):
     cases = {case["id"]: case for case in DATA["cases"]
@@ -69,21 +56,15 @@ async def experiment(client, examples, model, corpus, reranker, repeat=1, *, upl
                                  corpus, reranker, details=True)
         result["latency_seconds"] = round(time.perf_counter() - start, 3)
         if judge_model is not None:
-            judge_start = time.perf_counter()
-            try:
-                result["judge"] = await asyncio.to_thread(judge_case, cases[key], result, judge_model)
-            except Exception as exc:
-                result["judge_error"] = type(exc).__name__
-            finally:
-                result["judge_latency_seconds"] = round(time.perf_counter() - judge_start, 3)
+            await apply_judge(cases[key], result, judge_model)
         return result
 
     return await client.aevaluate(
         target, data=[e for e in examples if e.inputs["id"] in cases],
         evaluators=[feedback], experiment_prefix=f"northstar-{mode}" + ("-judge" if judge_model is not None else ""),
-        metadata={"model": model.model if model is not None else "scripted",
+        metadata={"model": model.model_name if model is not None else "scripted",
                   "retrieval": "exhaustive + MiniLM reranker", "tools": "synthetic",
-                  "judge_model": getattr(judge_model, "model", None)},
+                  "judge_model": getattr(judge_model, "model_name", None)},
         max_concurrency=1, num_repetitions=repeat, upload_runs=upload,
     )
 
@@ -94,7 +75,7 @@ async def main(args):
         raise SystemExit("Set LANGSMITH_API_KEY in the root .env")
     model = None if args.scripted else create_llm()
     if not args.scripted and model is None:
-        raise SystemExit("Could not initialize the configured Gemini model")
+        raise SystemExit("Could not initialize the configured Groq model")
     judge_model = create_judge() if args.judge else None
     corpus, reranker = Corpus(), Reranker()
     client = Client()

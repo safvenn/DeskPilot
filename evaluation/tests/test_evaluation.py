@@ -25,7 +25,7 @@ def test_experiment_records_details_and_feedback():
     scores = {s["key"]: s["score"] for s in feedback(result)}
     assert scores["case_pass"] == scores["payload"] == 1
     assert feedback(None)[0]["score"] == 0
-    asyncio.run(experiment(client, examples, SimpleNamespace(model="test"), None, None))
+    asyncio.run(experiment(client, examples, SimpleNamespace(model_name="test"), None, None))
     assert client.aevaluate.call_args.kwargs["data"] == examples[1:]
 
 

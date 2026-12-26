@@ -21,7 +21,7 @@ def redact_pii(text: str) -> str:
     email_pattern = patterns.pop("EMAIL")
     text = re.sub(
         email_pattern,
-        lambda match: f"{match.group(0).split('@', 1)[0][:2]}****{match.group(0).split('@', 1)[1]}",
+        lambda match: f"{match.group(0).split('@', 1)[0][:2]}****@{match.group(0).split('@', 1)[1]}",
         text,
     )
 

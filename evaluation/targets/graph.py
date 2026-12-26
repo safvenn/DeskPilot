@@ -3,23 +3,29 @@ import argparse
 import asyncio
 import json
 import os
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
 if __name__ == "__main__":
     os.environ["HF_HUB_OFFLINE"] = "1"
 
+from dotenv import load_dotenv
 from langchain_core.messages import ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langsmith import tracing_context
 
 from app.agent.core.graph import build_graph
+from app.agent.core.llm import create_llm
 from app.agent.services.approval_service import approval_preview
 from app.agent.tools.rag_tool import create_rag_tool
 from app.rag.dependencies.fies_load import load_document
 from app.rag.dependencies.injection import split_documents
 from app.rag.dependencies.reranker import Reranker
 from app.rag.dependencies.retireval import RAGRetriver
+from evaluation.evaluators.judge_factory import create_judge
+from evaluation.runner import semantic_scores
+from evaluation.schemas import Case
 from evaluation.utils.fixtures import Replay, fixture_tools
 from evaluation.evaluators.benchmark import grade, summarize
 
@@ -85,13 +91,38 @@ async def trial(case, model, corpus, reranker, *, details=False):
             "passed": all(v == 1 for k, v in scores.items() if k not in ("hit1", "rr5"))}
 
 
+def judge_case(raw, result, judge_model):
+    if raw["kind"] not in {"policy", "balance", "privacy"} and not raw.get("facts"):
+        return {}
+    if raw["kind"] in {"approval", "refusal", "abstain", "outage", "clarify"}:
+        return {}
+    case = Case(id=raw["id"], question=raw.get("followup", raw["question"]),
+                behavior="answer", facts=raw.get("facts", []),
+                sources=raw.get("pages", []))
+    return semantic_scores(judge_model, case, result["response"])
+
+
+async def apply_judge(case, result, judge_model):
+    judge_start = time.perf_counter()
+    try:
+        result["judge"] = await asyncio.to_thread(judge_case, case, result, judge_model)
+    except Exception as exc:
+        result["judge_error"] = type(exc).__name__
+    finally:
+        result["judge_latency_seconds"] = round(time.perf_counter() - judge_start, 3)
+
+
 async def run(args):
+    judge_model = None
+    if args.judge:
+        load_dotenv(ROOT.parent / ".env")
+        judge_model = create_judge()
     corpus = Corpus()
     reranker = Reranker()
     model = None
     if args.model:
-        from langchain_ollama import ChatOllama
-        model = ChatOllama(model=args.model, base_url="http://127.0.0.1:11434", temperature=0)
+        load_dotenv(ROOT.parent / ".env")
+        model = create_llm(args.model)
     rows = []
     for case in DATA["cases"]:
         if model and case["kind"] == "outage":
@@ -99,22 +130,33 @@ async def run(args):
         for attempt in range(args.repeat):
             row = {"id": case["id"], "attempt": attempt + 1}
             try:
-                row.update(await trial(case, model or Replay(case["id"]), corpus, reranker))
+                row.update(await trial(case, model or Replay(case["id"]), corpus, reranker,
+                                       details=judge_model is not None))
+                if judge_model is not None:
+                    await apply_judge(case, row, judge_model)
             except Exception as error:
                 row.update(scores={}, passed=False, error=type(error).__name__)
             rows.append(row)
             if not row["passed"]:
                 print("FAIL", row)
     report = {"dataset": DATA["name"], "model": args.model or "scripted",
-              "errors": sum("error" in r for r in rows), **summarize(rows)}
+              "errors": sum("error" in r for r in rows)}
+    if judge_model is not None:
+        report["judge_model"] = judge_model.model_name
+        report["judge_errors"] = sum("judge_error" in row for row in rows)
+        for row in rows:
+            for key, value in row.get("judge", {}).items():
+                row["scores"][key] = value["score"]
+    report.update(summarize(rows))
     print(json.dumps(report, indent=2))
     args.output.write_text(json.dumps({**report, "rows": rows}, indent=2) + "\n", encoding="utf-8")
-    return int(any(not r["passed"] for r in rows))
+    return int(any(not r["passed"] or "judge_error" in r for r in rows))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", help="Use a local Ollama model in place of scripted responses")
+    parser.add_argument("--judge", action="store_true", help="Score synthetic answers with the configured LLM judge")
+    parser.add_argument("--model", help="Use a Groq model in place of scripted responses")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--output", type=Path, default=ROOT / "latest.json")
     options = parser.parse_args()

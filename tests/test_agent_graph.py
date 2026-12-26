@@ -62,7 +62,7 @@ def test_shared_graph_keeps_tools_per_request(allowed_query):
         assert ("manual.pdf" in messages[-1].text) == (draft == "Policy text")
         return StructuredAnswer(sections=[{"text": draft, "source_ids": ["S1"]}])
 
-    llm = Mock(aclose=AsyncMock())
+    llm = Mock()
     llm.with_structured_output.return_value.ainvoke = AsyncMock(side_effect=format_answer)
     llm.bind_tools.return_value.ainvoke = AsyncMock(side_effect=answer)
     retriever = Mock()
@@ -79,7 +79,7 @@ def test_shared_graph_keeps_tools_per_request(allowed_query):
         patch("app.main.Reranker"),
         patch("app.main.Vector_Store"),
         patch("app.main.RAGRetriver", return_value=retriever),
-        patch("app.main.create_llm", return_value=llm),
+        patch("app.main.create_llm", return_value=llm) as factory,
         patch("app.main.postgres_memory", return_value=nullcontext(saver)),
         patch("app.main.build_graph", wraps=build_graph) as compile_graph,
         patch("app.agent.services.agent_service.get_mcp_tools", side_effect=discover) as discovery,
@@ -114,7 +114,7 @@ def test_shared_graph_keeps_tools_per_request(allowed_query):
             turns = list(pool.map(lambda _: ask("alice", "count"), range(2)))
             assert sorted(t["answer"] for t in turns) == ["1", "2"]
         compile_graph.assert_called_once_with(llm, saver)
-    llm.aclose.assert_awaited_once()
+    assert factory.call_args.kwargs["http_async_client"].is_closed
     assert app.state.graph is None
 
 
@@ -125,10 +125,10 @@ def test_classifier_outage_is_distinct_from_refusal_and_recovers(caplog):
         RuntimeError("sensitive provider details"),
         TimeoutError(),
         OutputParserException("invalid response"),
-        GuardrailResult(is_injection=True, is_allowed=True, reason="bypass"),
-        GuardrailResult(is_injection=True, is_allowed=False, reason="override"),
-        GuardrailResult(is_injection=False, is_allowed=False, reason="unrelated"),
-        GuardrailResult(is_injection=False, is_allowed=True, reason="leave"),
+        GuardrailResult(policy_query="", is_injection=True, is_allowed=True, reason="bypass"),
+        GuardrailResult(policy_query="", is_injection=True, is_allowed=False, reason="override"),
+        GuardrailResult(policy_query="", is_injection=False, is_allowed=False, reason="unrelated"),
+        GuardrailResult(policy_query="", is_injection=False, is_allowed=True, reason="leave"),
     ])
     model = Mock()
     model.with_structured_output.side_effect = lambda schema, **kwargs: Mock(
