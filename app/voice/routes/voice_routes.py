@@ -10,6 +10,7 @@ from app.auth.security import get_current_user
 from app.agent.services.agent_service import run_chat
 from app.voice.services.stt import transcribe
 from app.voice.services.tts import generate_speech
+from app.agent.schemas.approval import PendingApproval
 
 router = APIRouter(prefix="/voice", tags=["Voice"])
 
@@ -48,6 +49,8 @@ async def voice_chat(
         retriever=request.app.state.retriever,
         chat_locks=request.app.state.chat_locks
     )
+    if isinstance(result, PendingApproval):
+        return result
 
     # 3. Text-to-Speech
     try:
