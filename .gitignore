@@ -13,3 +13,7 @@ htmlcov/
 /uploads/
 /vectorstore/
 /datas/
+.ipynb_checkpoints/
+.envrc
+*.pem
+*.key

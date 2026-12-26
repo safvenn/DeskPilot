@@ -1,0 +1,7 @@
+#!/bin/sh
+# Check only staged versions. Never print matching lines or credentials.
+set -eu
+if command -v python3 >/dev/null 2>&1; then
+    exec python3 scripts/check_staged.py
+fi
+exec python scripts/check_staged.py
