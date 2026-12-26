@@ -154,3 +154,7 @@ uv run python -m evaluation.runner --confirm-synthetic --judge
 ```
 
 The judge uses the configured application Gemini model (not an independent model by default). It scores semantic correctness, answer relevancy and reference-policy faithfulness separately from deterministic pass/fail. Reference faithfulness uses gold policy pages, not actual retrieved context. Judge errors are reported separately. The report is now an object with rows, security and performance summaries. Injection refusal failure is a proxy, not a verified attack-success rate. Known PII leakage checks only labelled identifiers. API latency excludes judge calls. Historical benchmark artifacts are retained; they are not new results.
+
+### LangSmith hybrid evaluation
+
+Run `uv run python -m evaluation.integrations.experiment --judge` for live Gemini graph evaluation plus semantic judge feedback, or add `--scripted` to judge replayed answers. Use only synthetic data. The optional judge uses the configured Gemini model and gold policy evidence; it does not measure faithfulness to actual retrieved chunks. Semantic scores and reasons, graph latency, and judge execution failures appear as per-case LangSmith feedback. Deterministic pass/fail is unchanged. P50/P95 graph latency is printed locally; API-specific injection and PII aggregate rates remain in the API runner report.
