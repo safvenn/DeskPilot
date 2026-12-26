@@ -1,0 +1,30 @@
+services:
+  mcp:
+    image: deskpilot:latest
+    command: python -m app.mcp_server.mcp_server
+    env_file: .env
+    environment:
+      MCP_HOST: "0.0.0.0"
+
+  backend:
+    image: deskpilot:latest
+    build: .
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log
+    env_file: .env
+    environment:
+      MCP_SERVER_URL: http://mcp:8001/mcp
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      - mcp
+
+  frontend:
+    image: deskpilot:latest
+    working_dir: /app/frontend
+    command: streamlit run app.py --server.address 0.0.0.0
+    environment:
+      DESKPILOT_API_URL: http://backend:8000
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      - backend
