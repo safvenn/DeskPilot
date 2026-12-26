@@ -57,8 +57,6 @@ def split_documents(documents):
 
     print("Total chunks:", len(chunks))
 
-    print(chunks[0].page_content)
-    print(chunks[0].metadata)
 
     return chunks
 
@@ -183,7 +181,7 @@ class Vector_Store:
             points.append(point)
 
         if not points:
-            return
+            raise HTTPException(400, "Document contains no readable text")
 
         try:
 

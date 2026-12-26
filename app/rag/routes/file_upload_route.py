@@ -1,115 +1,54 @@
-import datetime
-import shutil
-from pathlib import Path
+from pathlib import PureWindowsPath
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 
-from app.auth.security import require_hr_admin
-from app.rag.services.file_upload_serv import file_upload_services
+from app.auth.dependencies import get_current_user, require_hr_admin
+from app.rag.schemas.file_upload_schema import FileList, SearchHit, UploadResult
+from app.rag.services.file_upload_serv import delete_document, list_documents, upload_document
 
-router = APIRouter(tags=["files"])
+router = APIRouter(prefix="/file", tags=["files"], dependencies=[Depends(require_hr_admin)])
 
 
+@router.post("/upload", response_model=UploadResult)
+def upload_file(
+    request: Request,
+    file: UploadFile = File(...),
+    title: str | None = Form(None, max_length=255),
+    user=Depends(get_current_user),
+):
+    filename = file.filename or ""
+    path = PureWindowsPath(filename)
+    if not filename.strip() or path.name != filename or ":" in filename or "\x00" in filename:
+        raise HTTPException(400, "Invalid filename")
+    if path.suffix.lower() not in {".pdf", ".csv"}:
+        raise HTTPException(415, "Expected PDF or CSV")
+    title = (title or "").strip() or path.stem.strip()
+    if not title or "\x00" in title:
+        raise HTTPException(400, "Invalid document title")
+    return upload_document(
+        filename, title, file.file.read(), user["user"].id, request.app.state.vector_store
+    )
 
 
-
-class UploadResult(BaseModel):
-    filename: str
-    status: str
-
-
-class FileList(BaseModel):
-    files: list[str]
-    total_files: int
-
-class SearchHit(BaseModel):
-    id: str | int
-    score: float
-    payload: dict | None
-    rerank_score: float | None = None
-
-
-router = APIRouter(
-    prefix='/file',
-    tags=['files'],
-    dependencies=[Depends(require_hr_admin)],
-)
-
-
-UPLOAD_DIR = Path("data")
-
-@router.post("/upload",response_model=UploadResult)
-def upload_file(request:Request,file:UploadFile=File(...)):
-    # Saves uploaded PDF/CSV to the uploads folder and starts the processing pipeline
-    filename = str(file.filename)
-    if any(p.is_file() for p in UPLOAD_DIR.rglob(filename)):
-        raise HTTPException(detail="file already exits ",status_code = 404)
-
-    upload_dir = UPLOAD_DIR / datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S_%f")
-    upload_dir.mkdir(parents=True, exist_ok=False)
-
-    file_path = upload_dir / Path(file.filename).name
-    
-    
-    
-    try:
-        with file_path.open("wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-
-        return file_upload_services(str(upload_dir),filename,request)
-    except Exception as e:
-        
-        raise HTTPException(status_code=400, detail=str(e))
-    finally:
-        file.file.close()
-    
-    
-@router.get("/show",response_model=FileList)
+@router.get("/show", response_model=FileList)
 def show_files():
-    # Returns a list of all currently stored knowledge files on disk
-    files = []
-    directory = Path("data")
+    documents = list_documents()
+    return {"documents": documents, "files": [doc["filename"] for doc in documents],
+            "total_files": len(documents)}
 
-    for file in directory.rglob("*"):
-        if file.is_file():
-            print(file.name)
-            files.append(file.name)
-            
-    return{
-        "files":files,
-        "total_files":len(files)
-    }
-    
+
 @router.delete("/delete")
-def delete_file(filename: str,request: Request):
-    # Deletes the file from disk and deletes its chunk embeddings from ChromaDB
+def delete_file(filename: str, request: Request):
+    delete_document(filename, request.app.state.vector_store)
+    return {"msg": "Document deleted"}
 
-    vector_store = request.app.state.vector_store  # Access the vector store from the FastAPI app state
-
-    for p in UPLOAD_DIR.rglob(filename):
-        if p.is_file():
-            directory = p.parent
-            try:
-                vector_store.delete(filename)
-                shutil.rmtree(directory)
-                
-            except Exception as e:
-                raise HTTPException(detail={e},status_code=404)
-            return {
-                'msg':f"{filename} deleted sucessfullyy.."}
-        else:
-            return{
-                "msg":"No file Found"
-            }
-    
 
 @router.get("/search", response_model=list[SearchHit])
 def search(
     request: Request,
     query: str,
-    initial_top_k: int = 30,
-    final_top_k: int = 5,
+    initial_top_k: int = Query(30, ge=1),
+    final_top_k: int = Query(5, ge=1),
     threshold: float | None = None,
 ):
     # Performs a hybrid search on the vector store and optionally reranks results using a neural model

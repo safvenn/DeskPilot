@@ -4,7 +4,7 @@ from app.agent.schemas.approval import ApprovalDecision, PendingApproval
 from app.agent.schemas.response import ChatResponse
 from app.agent.services.agent_service import run_chat
 from app.agent.services.approval_service import conversation, get_pending
-from app.auth.security import get_current_user
+from app.auth.dependencies import get_current_user
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 

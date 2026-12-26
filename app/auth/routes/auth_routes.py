@@ -1,38 +1,20 @@
-import httpx
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.exceptions import RequestValidationError
-from fastapi.routing import APIRoute
-from supabase_auth.errors import AuthApiError, AuthError
-from supabase_auth.types import SignInWithPassword
+from fastapi import APIRouter, Depends
 
-from app.auth.registration import register_employee
+from app.auth.routes.validation import AuthRoute
 from app.auth.schemas.auth_schema import (
     EmployeeResponse, LoginRequest, LoginResponse, RegisterRequest,
 )
-from app.auth.security import require_hr_admin
-from app.mcp_server.config import SUPABASE_KEY, SUPABASE_URL
+from app.auth.dependencies import get_current_user, require_hr_admin
+from app.auth.services.authentication import authenticate, register_employee
 from app.mcp_server.supabase_client import create_client
 
 
-class AuthRoute(APIRoute):
-    def get_route_handler(self):
-        handler = super().get_route_handler()
-
-        async def handle(request):
-            try:
-                return await handler(request)
-            except RequestValidationError as exc:
-                # FastAPI can include the whole credentials body in validation errors.
-                errors = [
-                    {key: error[key] for key in ("loc", "msg", "type")}
-                    for error in exc.errors()
-                ]
-                raise HTTPException(422, errors) from None
-
-        return handle
-
-
 router = APIRouter(tags=["auth"], prefix="/auth", route_class=AuthRoute)
+
+
+@router.get("/me")
+def current_role(user=Depends(get_current_user)) -> dict[str, str]:
+    return {"role": user["role"]}
 
 
 @router.post(
@@ -45,24 +27,7 @@ router = APIRouter(tags=["auth"], prefix="/auth", route_class=AuthRoute)
     },
 )
 def login(data: LoginRequest) -> LoginResponse:
-    try:
-        supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-        with supabase.auth as auth:
-            response = auth.sign_in_with_password(
-                SignInWithPassword.email(data.email, data.password.get_secret_value())
-            )
-    except AuthApiError as exc:
-        if exc.status == 429:
-            raise HTTPException(429, "Too many login attempts") from None
-        if exc.status in (400, 401, 403):
-            raise HTTPException(401, "Invalid credentials") from None
-        raise HTTPException(503, "Authentication unavailable") from None
-    except (AuthError, httpx.HTTPError):
-        raise HTTPException(503, "Authentication unavailable") from None
-
-    if not response or not response.session:
-        raise HTTPException(401, "Invalid credentials")
-    return LoginResponse(access_token=response.session.access_token)
+    return authenticate(data, create_client)
 
 
 @router.post(

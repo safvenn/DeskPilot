@@ -37,6 +37,7 @@ async def lifespan(app: FastAPI):
         if app.state.llm is not None:
             await app.state.llm.aclose()
         app.state.llm = None
+        app.state.vector_store.client.close()
         app.state.vector_store = None
         app.state.reranker = None
         app.state.retriever = None

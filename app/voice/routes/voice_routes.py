@@ -6,11 +6,12 @@ from fastapi import (
     Request, Depends, HTTPException
 )
 
-from app.auth.security import get_current_user
+from app.auth.dependencies import get_current_user
 from app.agent.services.agent_service import run_chat
 from app.voice.services.stt import transcribe
 from app.voice.services.tts import generate_speech
-from app.agent.schemas.approval import PendingApproval
+from app.agent.routes.approval_routes import resume
+from app.agent.schemas.approval import ApprovalDecision, PendingApproval
 
 router = APIRouter(prefix="/voice", tags=["Voice"])
 
@@ -49,6 +50,15 @@ async def voice_chat(
         retriever=request.app.state.retriever,
         chat_locks=request.app.state.chat_locks
     )
+    return await spoken_answer(result)
+
+
+@router.post("/resume")
+async def voice_resume(decision: ApprovalDecision, request: Request, user=Depends(get_current_user)):
+    return await spoken_answer(await resume(decision, request, user))
+
+
+async def spoken_answer(result):
     if isinstance(result, PendingApproval):
         return result
 
@@ -56,7 +66,7 @@ async def voice_chat(
     try:
         speech = await generate_speech(result.answer)
     except httpx.HTTPError:
-        raise HTTPException(502, "Speech generation failed")
+        return {**result.model_dump(), "speech_failed": True}
 
     return {
         "answer": result.answer,

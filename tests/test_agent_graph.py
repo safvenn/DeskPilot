@@ -14,7 +14,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from app.agent.core.graph import build_graph
 from app.agent.schemas.response import ChatResponse, StructuredAnswer
 from app.agent.services.citations import answer_text, build_response, source_catalog
-from app.auth.security import get_current_user
+from app.auth.dependencies import get_current_user
 from app.main import app
 
 

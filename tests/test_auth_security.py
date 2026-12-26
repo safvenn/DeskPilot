@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from psycopg import OperationalError
 
-from app.auth import security
+from app.auth import dependencies as security
 
 
 @pytest.fixture

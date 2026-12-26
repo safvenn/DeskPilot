@@ -9,9 +9,10 @@ from fastapi.testclient import TestClient
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from supabase_auth.errors import AuthApiError
 
-from app.auth import registration, security
+from app.auth.services import authentication as registration
+from app.auth import dependencies as security
 from app.auth.routes import auth_routes
-from app.auth.security import get_current_user
+from app.auth.dependencies import get_current_user
 
 
 BODY = dict(email="staff@example.com", password="sample-password", full_name="Test Employee",

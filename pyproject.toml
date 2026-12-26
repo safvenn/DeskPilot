@@ -40,6 +40,11 @@ build-backend = "uv_build"
 module-name = "app"
 module-root = ""
 
+[tool.uv.workspace]
+members = [
+    "frontend",
+]
+
 [tool.basedpyright]
 venvPath = "."
 venv = ".venv"

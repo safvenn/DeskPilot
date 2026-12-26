@@ -1,72 +1,35 @@
-# Document Loader: Reads and parses uploaded PDF and CSV files into LangChain document objects.
-from pathlib import Path
+import csv
+from io import StringIO
+from pathlib import PurePath
 
-from langchain_community.document_loaders import PyMuPDFLoader ,CSVLoader
-
-## To load files
-
-# .docx → Docx2txtLoader
-# .pdf → PyPDFLoader
-# .txt → TextLoader
-# .csv → CSVLoader
-# .xlsx → UnstructuredExcelLoader or Pandas
+from langchain_community.document_loaders.parsers.pdf import PyMuPDFParser
+from langchain_core.documents.base import Blob, Document
 
 
-def process_all_pdfs(directory):
-    """Scans the upload folder recursively and extracts text and metadata from PDF and CSV files."""
-    all_doc = []
-    pdf_dir = Path(directory)
-
-    # find all PDF Files Recursively
-
-    pdf_files = list(pdf_dir.glob("**/*.pdf"))
-    csv_files = list(pdf_dir.glob("**/*.csv"))
-    
-    
-
-    if pdf_files:
-
-        for pdf_file in pdf_files:
-            print(f"Processing {pdf_file.name}")
-            try:
-
-                loader = PyMuPDFLoader(str(pdf_file))
-                documents = loader.load()
-
-                # Add source information to metadata
-
-                for doc in documents:
-                    doc.metadata['source_file'] = pdf_file.name
-                    doc.metadata['file_type'] = 'pdf'
-
-                all_doc.extend(documents)
-                print(f"  ✓ Loaded {len(documents)} pages")
-            except Exception as e:
-                print(f"  ✗ Error: {e}")
-            
-    
-    ## FOR CSV FILES
-    
-    
-    
-    if csv_files:
-      for csvfile in csv_files:
-        
-        try:
-            loader = CSVLoader(str(csvfile))
-            documents = loader.load()
-            
-            for doc in documents:
-                doc.metadata['source_file'] = csvfile.name
-                doc.metadata['file_type'] = 'csv'
-                
-            all_doc.extend(documents)
-            print(f"  ✓ Loaded {len(documents)} pages")
-        except Exception as e:
-            print(f"  ✗- Error: {e}")
-    print(f"\nTotal documents loaded: {len(all_doc)}")
-
-    return all_doc
+def load_document(filename: str, content: bytes) -> list[Document]:
+    """Parse an upload without creating an application-managed file."""
+    extension = PurePath(filename).suffix.lower()
+    if extension == ".pdf":
+        blob = Blob.from_data(content, path=filename)
+        documents = PyMuPDFParser().parse(blob)
+    elif extension == ".csv":
+        rows = csv.DictReader(StringIO(content.decode("utf-8-sig"), newline=""), strict=True)
+        documents = []
+        for index, row in enumerate(rows):
+            if None in row:
+                raise ValueError("Unexpected CSV columns")
+            if any(value and value.strip() for value in row.values()):
+                documents.append(Document(
+                    page_content="\n".join(f"{key.strip()}: {(value or '').strip()}" for key, value in row.items()),
+                    metadata={"row": index},
+                ))
+    else:
+        raise ValueError("Unsupported document type")
+    if not any(doc.page_content.strip() for doc in documents):
+        raise ValueError("No readable text")
+    for doc in documents:
+        doc.metadata.update(source=filename, source_file=filename, file_type=extension[1:])
+    return documents
 
 
 

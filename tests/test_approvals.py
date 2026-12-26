@@ -20,7 +20,7 @@ from app.agent.routes.approval_routes import router as approval_router
 from app.agent.schemas.approval import ApprovalDecision
 from app.agent.schemas.response import StructuredAnswer
 from app.agent.services.agent_service import run_chat
-from app.auth.security import get_current_user
+from app.auth.dependencies import get_current_user
 
 
 TICKET = dict(title="VPN", description="Cannot connect", category="IT")
