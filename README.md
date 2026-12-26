@@ -7,7 +7,7 @@
 
 DeskPilot is an agentic employee helpdesk that answers HR and IT policy questions with sources, retrieves employee-specific records through MCP, and supports text and voice conversations. Built for the GoAified hiring assignment.
 
-**[Watch the Loom demo](https://www.loom.com/share/c989cb64fd624cb99584c147f856de16)** · [Voice and evaluation at 3:51](https://www.loom.com/share/c989cb64fd624cb99584c147f856de16?t=231) · [Ten recorded responses](#ten-recorded-test-responses)
+**[Watch the Loom demo](https://www.loom.com/share/2ee067f470c74e6f80ba71bffa77b4eb)** · [Voice support at 3:25](https://www.loom.com/share/2ee067f470c74e6f80ba71bffa77b4eb?t=205) · [Ten recorded responses](#ten-recorded-test-responses)
 
 For example, a policy question about carrying leave forward retrieves the employee handbook. A question about remaining days calls the signed-in employee’s leave tool.
 
