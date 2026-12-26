@@ -1,6 +1,10 @@
 import re
 
 
+def _last_digits(value: str, count: int = 4) -> str:
+    return re.sub(r"\D", "", value)[-count:]
+
+
 def redact_pii(text: str) -> str:
 
     patterns = {
@@ -14,7 +18,28 @@ def redact_pii(text: str) -> str:
         "PAN": r"\b[A-Z]{5}[0-9]{4}[A-Z]\b"
     }
 
-    for label, pattern in patterns.items():
-        text = re.sub(pattern, f"[REDACTED_{label}]", text)
+    email_pattern = patterns.pop("EMAIL")
+    text = re.sub(
+        email_pattern,
+        lambda match: f"{match.group(0).split('@', 1)[0][:2]}****{match.group(0).split('@', 1)[1]}",
+        text,
+    )
+
+    text = re.sub(
+        patterns["AADHAAR"],
+        lambda match: f"XXXX XXXX {_last_digits(match.group(0))}",
+        text,
+    )
+    text = re.sub(
+        patterns["PHONE"],
+        lambda match: f"******{_last_digits(match.group(0))}",
+        text,
+    )
+    text = re.sub(
+        patterns["PAN"],
+        lambda match: f"{match.group(0)[:2]}******{match.group(0)[-2:]}",
+        text,
+        flags=re.IGNORECASE,
+    )
 
     return text
