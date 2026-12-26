@@ -5,7 +5,7 @@ import os
 import time
 from evaluation.config import ROOT
 from evaluation.schemas import Case
-from evaluation.target import ask
+from evaluation.targets.api import ask
 from evaluation.evaluators.checks import grade
 
 def load_cases():

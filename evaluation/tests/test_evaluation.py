@@ -4,11 +4,11 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from evaluation.fixtures import Replay
-from evaluation.experiment import experiment, feedback
-from evaluation.metrics import contains, grade, summarize
-from evaluation.run import DATA, Corpus, trial
-from evaluation.publish import publish
+from evaluation.utils.fixtures import Replay
+from evaluation.integrations.experiment import experiment, feedback
+from evaluation.evaluators.benchmark import contains, grade, summarize
+from evaluation.targets.graph import DATA, Corpus, trial
+from evaluation.integrations.publish import publish
 
 CASES = {case["id"]: case for case in DATA["cases"]}
 

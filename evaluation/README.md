@@ -135,11 +135,12 @@ The runner writes actual responses, check results and latency to reports/latest.
 
 ### Folder organization
 
-- `northstar_v2.json`: canonical benchmark cases (preserved for existing commands and root README links).
-- `datasets/api_cases.json`: selects nine canonical cases and defines one additional injection case; no duplicated question fixtures.
-- `run.py`, `fixtures.py`, `metrics.py`: isolated graph benchmark.
-- `runner.py`, `target.py`, `schemas.py`, `config.py`, `evaluators/`: authenticated API evaluation.
-- `experiment.py`, `publish.py`: LangSmith workflows.
-- `docs/`, `policies.json`, `build_docs.py`: reproducible policy corpus.
-- `baseline.json`, `live-results.json`: historical evidence retained at existing linked paths.
-- `reports/`: generated API reports (ignored by Git).
+- `targets/`: authenticated API client and isolated graph execution.
+- `evaluators/`: deterministic API checks and benchmark scoring.
+- `integrations/`: LangSmith experiments and report publication.
+- `utils/`: synthetic fixtures and policy PDF generation.
+- `tests/`: benchmark regression tests.
+- `datasets/`: API case selection.
+- `docs/`: policy PDFs.
+- `reports/`: generated API reports.
+- Root dataset, policy and historical report files retain their existing paths for compatibility with the root README. Root Python compatibility modules preserve existing imports and CLI commands; new code should import the packages above.
