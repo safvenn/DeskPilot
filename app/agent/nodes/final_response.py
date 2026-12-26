@@ -14,7 +14,7 @@ def make_final_response(llm):
 
     async def format_answer(messages, policy_query):
         sources, evidence = catalog_with_evidence(messages)
-        unverified = ChatResponse(answer="I cannot verify that from the available policies.")
+        unverified = ChatResponse(answer="I cannot verify that from the available policies. Would you like me to open a support ticket?")
         searched = any(isinstance(m, ToolMessage) and m.name == "search_knowledge_base"
                        for m in messages)
         policy_only = (policy_query or searched) and not any(s.type == "mcp" for s in sources.values())

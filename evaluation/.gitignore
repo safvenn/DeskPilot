@@ -3,3 +3,4 @@ reports/*.json
 reports/*.md
 !reports/README.md
 __pycache__/
+reports/astervale/

@@ -207,3 +207,20 @@ def test_missing_llm_returns_503():
     ):
         assert client.post("/agent/chat", params={"prompt": "hello"}).status_code == 503
         discovery.assert_not_called()
+
+
+def test_output_redacts_citation_and_saved_assistant_message():
+    from app.agent.nodes.output_guardrails import output_guardrail
+    from app.agent.schemas.response import ChatResponse
+
+    raw = "Full Name: Example Staff, Employee Code: EMP002, Email: staff@example.org"
+    response = ChatResponse(answer=raw, citations={
+        "sources": [{"source": "staff@example.org.pdf", "page": 2}]})
+    state = output_guardrail({"messages": [AIMessage(id="final", content=raw)], "final_response": response})
+    result = state["final_response"]
+    assert state["messages"][0].content == result.answer
+    assert state["messages"][0].id == "final"
+    for secret in ("staff@example.org", "Example Staff", "EMP002"):
+        assert secret not in result.model_dump_json()
+    assert result.citations.sources[0].page == 2
+    assert response.citations.sources[0].source == "staff@example.org.pdf"

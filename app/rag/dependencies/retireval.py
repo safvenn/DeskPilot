@@ -20,4 +20,8 @@ class RAGRetriver:
         if self.reranker is not None:
             print(f"Reranking {len(candidates)} candidates with threshold {threshold}...")
             return self.reranker.rerank(query, candidates, top_k=final_top_k)
-        return candidates[:final_top_k]
+        # Keep the same payload interface for tools even without a cross-encoder.
+        return [
+            {"id": point.id, "payload": point.payload, "score": point.score, "retrieval_score": point.score}
+            for point in candidates[:final_top_k]
+        ]

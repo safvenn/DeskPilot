@@ -110,3 +110,11 @@ def test_exceptions_count_as_failures_and_non_applicable_scores_are_omitted():
 def test_graph_without_external_services(key):
     row = asyncio.run(trial(CASES[key], Replay(key), None, None))
     assert row["passed"], row
+
+
+def test_missing_policy_without_neural_reranking():
+    row = asyncio.run(trial(CASES["missing"], Replay("missing"), Corpus(), None, details=True))
+    assert row["passed"]
+    assert row["response"]["citations"] == {"tools": [], "sources": []}
+    assert "cannot verify" in row["response"]["answer"]
+    assert "support ticket" in row["response"]["answer"]

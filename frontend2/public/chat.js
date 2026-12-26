@@ -135,9 +135,12 @@ function editAction(action) {
   dialog('Edit request','<form id="changes">'+fields.join('')+'<button class="primary">Review changes</button></form>');
   $('changes').onsubmit=e=>{
     e.preventDefault();
-    const changes = Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,v.trim()||null]));
+    // Never overwrite unchanged checkpoint values with their masked previews.
+    const changes = Object.fromEntries([...new FormData(e.target)]
+      .filter(([key,value])=>value !== (action.arguments[key] ?? ''))
+      .map(([key,value])=>[key,value.trim()||null]));
     modal.close();
-    resume('edit',{action_id:action.action_id,changes});
+    if (Object.keys(changes).length) resume('edit',{action_id:action.action_id,changes});
   };
 }
 function resume(decision, extra={}) {

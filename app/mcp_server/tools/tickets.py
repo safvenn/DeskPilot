@@ -1,5 +1,6 @@
 from typing import Literal
 
+from app.mcp_server.slack import notify_ticket
 from app.mcp_server.auth import authorized, self_service
 
 
@@ -94,11 +95,13 @@ def ticket_tools(mcp):
             cur.execute(
                 """INSERT INTO public.tickets (employee_id, title, description, category, priority)
                    VALUES (%s, %s, %s, %s, %s)
-                   RETURNING id AS ticket_id, title, description, category, priority,
+                   RETURNING id AS ticket_id, ticket_number, title, description, category, priority,
                              status, created_at, updated_at""",
                 (employee["id"], title, description, category, priority),
             )
-            return cur.fetchone()
+            ticket = cur.fetchone()
+        ticket["slack_notification"] = notify_ticket(ticket["ticket_number"], category, priority)
+        return ticket
 
     @mcp.tool()
     def update_ticket_status(ticket_id: str, status: Literal["open", "in_progress", "resolved", "closed"]) -> dict:

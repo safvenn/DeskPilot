@@ -18,7 +18,7 @@ async def run_chat(
             graph_input = resume_command(pending, prompt)
         elif pending:
             # Never interpret a second chat request as consent, or overwrite the pause.
-            return pending
+            return approval_preview(pending)
         else:
             graph_input = {"messages": [HumanMessage(content=prompt)]}
 

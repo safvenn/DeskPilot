@@ -42,4 +42,9 @@ def redact_pii(text: str) -> str:
         flags=re.IGNORECASE,
     )
 
-    return text
+    # Suppress labelled identity fields even if a model reformats a profile.
+    return re.sub(
+        r"(?i)(\b(?:full[ _]name|employee[ _](?:code|id)|joining[ _]date|date of birth)"
+        r"\b[*\s]*[:=][*\s]*)[^,;\n]+(?:,\s*\d{4}\b)?",
+        r"\1[redacted]", text,
+    )

@@ -17,6 +17,7 @@ from evaluation.evaluators.relevancy import relevancy
 
 def reference_evidence(case):
     policies = json.loads((ROOT / "policies.json").read_text(encoding="utf-8"))
+    policies.update(json.loads((ROOT / "datasets" / "astervale.json").read_text(encoding="utf-8")))
     return [policies[name][int(page) - 1] for name, page in
             (source.rsplit("#", 1) for source in case.sources)]
 
@@ -32,19 +33,10 @@ def semantic_scores(model, case, response):
 
 
 def load_cases():
-    dataset = json.loads((ROOT / "northstar_v2.json").read_text(encoding="utf-8"))
     manifest = json.loads((ROOT / "datasets" / "api_cases.json").read_text(encoding="utf-8"))
-    indexed = {c["id"]: c for c in dataset["cases"]}
-    behavior = {"abstain": "unanswerable", "refusal": "refuse", "approval": "approval"}
-    cases = []
-    for case_id in manifest["case_ids"]:
-        raw = indexed[case_id]
-        cases.append(Case(id=case_id, question=raw["question"],
-                          behavior=behavior.get(raw["kind"], "answer"),
-                          facts=raw.get("facts", []), sources=raw.get("pages", []),
-                          tools=raw.get("tools", []), forbidden=raw.get("forbidden", [])))
-    cases.extend(Case.model_validate(c) for c in manifest["additional_cases"])
-    return sorted(cases, key=lambda c: c.behavior == "approval")
+    cases = [Case.model_validate(item) for item in manifest["cases"]]
+    return sorted(cases, key=lambda case: case.behavior == "approval")
+
 
 def main():
     load_dotenv(ROOT.parent / ".env")

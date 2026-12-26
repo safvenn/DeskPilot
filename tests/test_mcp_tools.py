@@ -71,8 +71,10 @@ def test_inactive_employee(session):
         call("get_my_tickets", include_comments=False)
 
 
-def test_submissions(session):
+def test_submissions(session, monkeypatch):
+    monkeypatch.delenv("SLACK_TICKET_WEBHOOK_URL", raising=False)
     _, cur = session
+    cur.fetchone.return_value["ticket_number"] = 1
     employee_id = cur.fetchone.return_value["id"]
     call("create_ticket", title="Laptop", description="Power issue", category="IT")
     assert cur.execute.call_args.args[1] == (employee_id, "Laptop", "Power issue", "IT", "medium")
@@ -83,3 +85,36 @@ def test_submissions(session):
     assert params[4] == "Personal" and params[5] == args["leave_type"]
     with pytest.raises(Exception, match="End date"):
         call("apply_leave", **args, end_date="2026-12-31")
+
+
+def test_profile_omits_private_values(session):
+    _, cur = session
+    cur.fetchone.return_value.update(full_name="Casey Example", employee_code="E102",
+                                     email="raw@example.org", designation="Analyst",
+                                     joining_date="2025-01-15", is_active=True)
+    result = str(call("get_employee_details"))
+    assert "Analyst" in result
+    for value in ("Casey Example", "raw@example.org", "E102", "2025-01-15"):
+        assert value not in result
+
+
+def test_optional_slack_notice_after_ticket_commit(session, monkeypatch):
+    from app.mcp_server import slack
+
+    _, cur = session
+    cur.fetchone.return_value.update(ticket_number=42)
+    transport = MagicMock()
+    monkeypatch.setattr(slack.http.client, "HTTPSConnection", transport)
+    monkeypatch.setenv("SLACK_TICKET_WEBHOOK_URL", "https://hooks.slack.com/services/test/demo/fake")
+    client = transport.return_value
+    client.getresponse.return_value.status = 200
+    client.getresponse.return_value.read.return_value = b"ok"
+    result = call("create_ticket", title="Private", description="demo@example.org", category="IT")
+    assert "sent" in str(result)
+    payload = client.request.call_args.args[2]
+    assert "IT ticket #42" in payload and "Private" not in payload and "example.org" not in payload
+    client.request.side_effect = TimeoutError()
+    assert slack.notify_ticket(42, "IT", "medium") == "failed"
+    monkeypatch.delenv("SLACK_TICKET_WEBHOOK_URL")
+    assert slack.notify_ticket(42, "IT", "medium") == "disabled"
+    assert client.request.call_count == 2

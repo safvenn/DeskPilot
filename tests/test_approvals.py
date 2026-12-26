@@ -184,3 +184,33 @@ def test_restart_and_approve(monkeypatch, allowed_query):
             finally:
                 await saver.adelete_thread(uid)
     asyncio.run(run())
+
+
+def test_text_and_voice_followups_keep_pending_edits_masked(monkeypatch, allowed_query):
+    from app.voice.routes import voice_routes
+
+    model, writes = setup_agent(monkeypatch, [
+        ("create_ticket", {**TICKET, "description": "Contact demo@example.org"}),
+    ])
+    monkeypatch.setattr(voice_routes, "transcribe", AsyncMock(return_value="Any update?"))
+    speech = AsyncMock()
+    monkeypatch.setattr(voice_routes, "generate_speech", speech)
+    client = client_for(model)
+    client.app.include_router(voice_routes.router)
+    with client:
+        pending = client.post("/agent/chat", json={"message": "Open a ticket"}).json()
+        for email in ("demo@example.org", "other@example.org"):
+            assert email not in str(pending)
+            assert client.post("/agent/chat", json={"message": "Status?"}).json() == pending
+            assert client.post("/voice/chat", files={"audio": ("test.wav", b"audio")}).json() == pending
+            assert client.get("/agent/pending").json() == pending
+            if email.startswith("demo"):
+                pending = client.post("/voice/resume", json={
+                    "approval_id": pending["approval_id"], "decision": "edit", "action_id": "0",
+                    "changes": {"description": "Contact other@example.org"},
+                }).json()
+        speech.assert_not_awaited()
+        rejected = client.post("/agent/resume", json={
+            "approval_id": pending["approval_id"], "decision": "reject"})
+        assert rejected.status_code == 200 and "example.org" not in rejected.text
+        assert not writes

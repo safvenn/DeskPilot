@@ -1,10 +1,7 @@
-"""Apply DeskPilot database migrations to an existing Supabase project.
+"""Install DeskPilot on a new or previously provisioned Supabase project."""
 
-This project expects the HR/IT tables provisioned by the original application.
-This script checks for that schema, then applies the committed migrations in a
-single transaction. It never seeds employee data.
-"""
-
+import argparse
+from dotenv import load_dotenv
 from pathlib import Path
 import os
 
@@ -31,6 +28,11 @@ MIGRATIONS = (
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seed-demo", action="store_true",
+                        help="Link the two confirmed example.com accounts on a fresh install only")
+    args = parser.parse_args()
+    load_dotenv(ROOT / ".env")
     database_url = os.environ.get("DATABASE_URL")
     if not database_url:
         raise SystemExit("Set DATABASE_URL to the target Supabase PostgreSQL connection string.")
@@ -42,7 +44,13 @@ def main() -> int:
             )
             existing = {row[0] for row in cursor.fetchall()}
             missing = sorted(REQUIRED_TABLES - existing)
-            if missing:
+            fresh = missing == REQUIRED_TABLES
+            if args.seed_demo and not fresh:
+                raise SystemExit("Demo data is only available on first installation.")
+            if fresh:
+                cursor.execute((ROOT / "supabase/baseline.sql").read_text(encoding="utf-8"))
+                print("Created the HR/IT baseline.")
+            elif missing:
                 raise SystemExit(
                     "HR/IT baseline tables are missing: "
                     + ", ".join(missing)
@@ -57,6 +65,10 @@ def main() -> int:
                     continue
                 cursor.execute(migration.read_text(encoding="utf-8"))
                 print(f"Applied {migration.relative_to(ROOT)}")
+
+            if args.seed_demo:
+                cursor.execute((ROOT / "supabase/seed_demo.sql").read_text(encoding="utf-8"))
+                print("Linked the two demo identities.")
 
     print("Database migrations committed successfully.")
     return 0
